@@ -11,7 +11,7 @@ export default async function ParcelsPage() {
   const [{ data: parcels }, { data: properties }] = await Promise.all([
     supabase
       .from("parcels")
-      .select("id, property_id, parcel_number, county, notes, acres, deeded_acres, source")
+      .select("id, property_id, parcel_number, county, notes, acres, deeded_acres, source, name")
       .order("parcel_number"),
     supabase.from("properties").select("id, name"),
   ]);
@@ -45,8 +45,11 @@ export default async function ParcelsPage() {
           {(parcels ?? []).map((p) => (
             <li key={p.id} className="rounded-xl border border-gray-200 bg-white p-3">
               <div className="flex items-baseline justify-between gap-2">
-                <span className="font-medium text-gray-900">
-                  Parcel {p.parcel_number}
+                <span className="min-w-0">
+                  {p.name ? <span className="block font-medium text-gray-900">{p.name}</span> : null}
+                  <Link href={`/parcels/${p.id}`} className={p.name ? "text-sm text-kelly-700 hover:underline" : "font-medium text-gray-900 hover:underline"}>
+                    Parcel {p.parcel_number}
+                  </Link>
                 </span>
                 <span className="text-sm text-pine-900">
                   {formatAcres(p.acres)} ac

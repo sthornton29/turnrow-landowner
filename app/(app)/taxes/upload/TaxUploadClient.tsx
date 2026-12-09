@@ -15,6 +15,7 @@ import { careOfTarget, matchEntity, matchLine, matchLineViaCounty, type CountyLi
 import { extractFile, extractStored } from "@/components/documents/classify";
 import { confirmLineParcel, confirmStatementEntity, countyLookup, importParcelHref, type CountyLearn } from "@/components/taxes/taxLearn";
 import { mergeSameParcelLines } from "@/lib/taxLineMerge";
+import { entityMismatches, statementLand } from "@/lib/statementLand";
 import { isPersonalPropertyStatement, labelForAccount, statementsToRelabel } from "@/lib/personalProperty";
 
 // ---------------------------------------------------------------- types
@@ -25,6 +26,7 @@ interface ParcelRef {
   county: string | null;
   property_id: string;
   property_name: string | null;
+  name?: string | null; // the owner's name for the parcel (migration 0056)
 }
 
 interface LineDraft {
@@ -215,6 +217,7 @@ export default function TaxUploadClient({
     `${(county ?? "").trim().toLowerCase()}|${normalizeParcelNumber(number)}`;
 
   const parcelById = useMemo(() => new Map(parcelList.map((p) => [p.id, p])), [parcelList]);
+  const propertyById = useMemo(() => new Map(properties.map((p) => [p.id, p])), [properties]);
   const entityById = useMemo(() => new Map(entities.map((e) => [e.id, e])), [entities]);
 
   function patchFile(id: string, patch: Partial<FileJob>) {
@@ -1084,6 +1087,17 @@ export default function TaxUploadClient({
             return `${ix.length} lines combined: lines ${list} match this parcel and will be saved as one line of ${formatDollars(sum)}.`;
           };
           const entity = s.entityId ? entityById.get(s.entityId) : null;
+          // A property on the bill assigned to another entity than the one
+          // picked: the 2026 Edgehill bill came in under Martin Trusts this
+          // way (the account was registered to the trusts).
+          const entityConflicts = entityMismatches(
+            s.entityId || null,
+            statementLand(
+              s.lines.map((l, i) => ({ parcel_id: l.mode === "matched" && l.parcelId ? l.parcelId : null, line_type: l.lineType, line_no: i + 1 })),
+              parcelById,
+              propertyById
+            )
+          );
           // Every line is personal property: business contents or
           // equipment, taxed to the owner with no parcel to match.
           const personal = isPersonalPropertyStatement(s.lines.map((l) => ({ line_type: l.lineType })));
@@ -1207,6 +1221,12 @@ export default function TaxUploadClient({
                       </select>
                       {s.entityEvidence && s.entityId ? <p className="mt-1 text-xs text-gray-600">{s.entityEvidence}</p> : null}
                       {s.entityPick && !s.entityId ? <p className="mt-1 text-xs text-amber-900">{s.entityPick}</p> : null}
+                      {entityConflicts.length > 0 ? (
+                        <p className="mt-1 text-xs font-medium text-amber-900">
+                          {entityConflicts.map((g) => `${g.propertyName} is under ${(g.entityId && entityById.get(g.entityId)?.name) || "another entity"}`).join("; ")}.
+                          Check that this bill belongs to {entity?.name ?? "the entity picked"}.
+                        </p>
+                      ) : null}
                     </Field>
                     <Field label="Due date">
                       <input
@@ -1511,6 +1531,7 @@ function LineCard({
           {matched ? (
             <p className="text-xs text-pine-900">
               <span className="font-medium">Matched:</span> {matched.parcel_number}
+              {matched.name ? ` (${matched.name})` : ""}
               {matched.property_name ? ` on ${matched.property_name}` : ""}
               {line.evidence ? <span className="text-gray-600"> · {line.evidence}</span> : null}
             </p>
@@ -1571,7 +1592,7 @@ function LineCard({
                     const p = parcelById.get(c.parcelId);
                     return (
                       <option key={c.parcelId} value={c.parcelId}>
-                        {p?.parcel_number} {p?.property_name ? `· ${p.property_name}` : ""}
+                        {p?.parcel_number} {p?.name ? `· ${p.name} ` : ""}{p?.property_name ? `· ${p.property_name}` : ""}
                       </option>
                     );
                   })}
@@ -1581,7 +1602,7 @@ function LineCard({
                 {parcels.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.parcel_number}
-                    {p.county ? ` (${p.county})` : ""} {p.property_name ? `· ${p.property_name}` : ""}
+                    {p.county ? ` (${p.county})` : ""} {p.name ? `· ${p.name} ` : ""}{p.property_name ? `· ${p.property_name}` : ""}
                   </option>
                 ))}
               </optgroup>

@@ -19,7 +19,7 @@ export default async function TaxesPage() {
   ] = await Promise.all([
     supabase
       .from("parcels")
-      .select("id, parcel_number, county, property_id, acres")
+      .select("id, parcel_number, county, property_id, acres, name")
       .order("parcel_number"),
     supabase.from("properties").select("id, name, entity_id").order("name"),
     supabase.from("tax_statements").select("*").order("tax_year", { ascending: false }),

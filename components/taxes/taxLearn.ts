@@ -177,6 +177,87 @@ export async function confirmStatementEntity(
   return null;
 }
 
+// A statement's entity changed by hand (Details on the Property Taxes
+// page). The account follows it, so next year's bill on the account
+// arrives under the entity chosen here: before this, the account stayed
+// registered to the old entity, and the 2026 Edgehill bill (account
+// 8060) came in under Martin Trusts because the 2024 bill had been
+// matched there by name. The taxpayer spelling printed on this bill
+// moves too when it was learned under the old entity, or the name
+// matcher would send the next bill back. "No entity" forgets the
+// account and the spelling, so the next bill is matched afresh.
+export async function reassignStatementEntity(
+  supabase: SupabaseClient,
+  args: {
+    orgId: string;
+    statementId: string;
+    fromEntityId: string | null;
+    toEntityId: string | null;
+    county: string | null;
+    state: string | null;
+    accountNumber: string | null;
+    taxpayerPrinted: string | null;
+  }
+): Promise<string | null> {
+  const { error } = await supabase
+    .from("tax_statements")
+    .update({ entity_id: args.toEntityId, entity_evidence: args.toEntityId ? "Set by hand" : null })
+    .eq("id", args.statementId);
+  if (error) return error.message;
+  if (args.fromEntityId === args.toEntityId) return null;
+
+  const acct = normalizeIdentifier(args.accountNumber);
+  const county = (args.county ?? "").trim();
+  const state = (args.state ?? "").trim().toUpperCase();
+  if (acct && county) {
+    if (args.toEntityId) {
+      const { error: accErr } = await supabase.from("entity_accounts").upsert(
+        {
+          organization_id: args.orgId,
+          county,
+          state,
+          account_number: acct,
+          account_printed: args.accountNumber,
+          entity_id: args.toEntityId,
+          taxpayer_name_printed: args.taxpayerPrinted,
+          confirmed_at: new Date().toISOString(),
+        },
+        { onConflict: "organization_id,county,state,account_number" }
+      );
+      if (accErr) return accErr.message;
+    } else if (args.fromEntityId) {
+      const { error: delErr } = await supabase
+        .from("entity_accounts")
+        .delete()
+        .eq("organization_id", args.orgId)
+        .eq("county", county)
+        .eq("state", state)
+        .eq("account_number", acct)
+        .eq("entity_id", args.fromEntityId);
+      if (delErr) return delErr.message;
+    }
+  }
+
+  const spelling = normalizeOwnerName(args.taxpayerPrinted ?? "").normalized;
+  if (spelling && args.fromEntityId) {
+    const { error: aliasErr } = args.toEntityId
+      ? await supabase
+          .from("entity_aliases")
+          .update({ entity_id: args.toEntityId })
+          .eq("organization_id", args.orgId)
+          .eq("normalized_alias", spelling)
+          .eq("entity_id", args.fromEntityId)
+      : await supabase
+          .from("entity_aliases")
+          .delete()
+          .eq("organization_id", args.orgId)
+          .eq("normalized_alias", spelling)
+          .eq("entity_id", args.fromEntityId);
+    if (aliasErr) return aliasErr.message;
+  }
+  return null;
+}
+
 // ---------------------------------------------------------------- county lookup client
 
 // One call per statement (or per Unmatched batch) to the live lookup

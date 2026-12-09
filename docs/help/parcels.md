@@ -3,15 +3,17 @@ title: Parcel pages
 route: /parcels
 group: Properties
 order: 1
-updated: 2026-11-14
-keywords: parcel, parcel number, deeded acres, gis acres, identifiers, ppin, pin, account number, key number, refresh from county records, tax statements, documents, photos
+updated: 2026-12-09
+keywords: parcel, parcel name, name, parcel number, deeded acres, gis acres, identifiers, ppin, pin, account number, key number, refresh from county records, tax statements, documents, photos
 ---
 ## What a parcel page shows
 
 A parcel is one county tax parcel inside a property. Open one from the Parcels list on its property's page, or tap it on the map and choose **View full page**.
 
+A parcel can have a **name** in your own words, such as "River North - Field" or "Front, Around Shop, Dwight House, Farm House", so a tax bill reads as land instead of numbers. The name heads the parcel page and shows beside the parcel number on the property page, the Parcels list, the map panel, and every tax statement line. Set or change it with **Edit** (or **Edit details** in the map panel). It is optional.
+
 - **Acres**: map acres worked out from the drawn boundary (**Acres (GIS)**), and **Deeded acres** when the county supplied them.
-- **Details**: county, where the parcel came from, and notes. **Edit** changes the parcel number, county, and notes.
+- **Details**: name, parcel number, county, where the parcel came from, and notes. **Edit** changes the name, parcel number, county, and notes.
 - **View on map** opens the map on this parcel.
 - **Tax statements**: one row per year this parcel is on a statement, with this parcel's tax, the statement's total when that is a different amount, and what has been paid toward this parcel's share. Tap the year to open that year on Property Taxes.
 - **Documents and photos**: **Add document** files a deed, survey, or photo on this parcel.

@@ -58,7 +58,7 @@ export default async function PropertyDetailPage({
   ] = await Promise.all([
     supabase
       .from("parcels")
-      .select("id, parcel_number, county, notes, acres, deeded_acres, source")
+      .select("id, parcel_number, county, notes, acres, deeded_acres, source, name")
       .eq("property_id", id)
       .order("parcel_number"),
     supabase
@@ -385,7 +385,14 @@ export default async function PropertyDetailPage({
                     href={`/parcels/${p.id}`}
                     className="font-medium text-gray-900 hover:underline"
                   >
-                    Parcel {p.parcel_number}
+                    {p.name ? (
+                      <>
+                        {p.name}
+                        <span className="ml-1.5 text-sm font-normal text-gray-500">Parcel {p.parcel_number}</span>
+                      </>
+                    ) : (
+                      <>Parcel {p.parcel_number}</>
+                    )}
                   </Link>
                   <span className="text-sm text-pine-900">
                     {formatAcres(p.acres)} ac
@@ -413,7 +420,7 @@ export default async function PropertyDetailPage({
             itemLabel="parcel"
             items={(parcels ?? []).map((p) => ({
               id: p.id,
-              label: `Parcel ${p.parcel_number} (${formatAcres(p.acres)} ac)`,
+              label: `${p.name ? `${p.name}, ` : ""}Parcel ${p.parcel_number} (${formatAcres(p.acres)} ac)`,
             }))}
             properties={moveTargets}
             currentPropertyId={property.id}

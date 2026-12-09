@@ -1,5 +1,57 @@
 # Turnrow Landowner: Project Summary
 
+2026-12-09 (PARCEL NAMES, LAND ON EACH STATEMENT, COVERAGE COUNT;
+migration 0056 applied to the live database, code pushed to main). Stuart
+uploaded six 2026 Lawrence notices (one scan, accounts 911007, 311600,
+51560, 8060, 822180, 51550, $2,634.30); all six read right against the
+scan (every account, parcel, PPIN, appraised value and tax), reconciled,
+matched by identifier. He asked why Martin Trusts read "7 of 6". CAUSE:
+the 2024 Edgehill bill (account 8060, printed "MARTIN DONIE NEAL") was
+name-matched on 11/9 to a Martin Trusts alias, which registered account
+8060 to the trusts and saved that spelling as a trusts alias; the 2026
+bill (printed "MARTIN VIRGINA LARKIN MARTIN ELLEN PRATT CARLSON D", which
+is VLM/EPM/DMC, the entity of the Edgehill property) took the registry
+pre-label and learned its spelling under the trusts too. The by-entity
+"covered" count used the STATEMENT's entity while "parcels" used the
+PROPERTY's, so Edgehill counted for the trusts (7) but not in their 6,
+and VLM/EPM/DMC read 0 of 1. DATA (approved): account 8060 registered to
+VLM/EPM/DMC, the 2024 and 2026 statements moved to it, the 2026 spelling
+moved to VLM/EPM/DMC, the "MARTIN DONIE NEAL" alias deleted (before-state
+kept in the session scratchpad). CODE: (1) lib/statementLand.ts: a
+parcel is covered when any statement line links to it whatever entity
+the bill is filed under; an entity's count is its own covered parcels
+(never more than it has); the tile and the missing list use the same set.
+(2) parcels.name (0056; parcels_geo recreated with it, the map panel
+saves every field it shows): the owner's name for the parcel, editable
+with Edit on parcel/property/Parcels pages and in the map panel. Loaded
+for 71 of 89 parcels from S:\Property Taxes-Land Ownership
+Information\2026 Property Tax List.xlsx, sheet "2020-2026", Description
+column (older sheets fill gaps; two multi-row descriptions joined from
+the 2016 sheet; two matched by hand: 07 04 19 0 200 001.001 "Railroad-mid
+Field, Triangle" and 06 06 23 0 000 001.000 "Redd Farm - FSA 3309"). No
+name in the sheet: the 7 Phinizy and 2 Sledge parcels, Blythe 05 07 25 0
+000 008.000, and the 2nd to 4th parcels of Betts Place, Mitchell, Redd
+and Rockhouse accounts (the sheet names only the first row of an
+account). (3) Property Taxes statement rows show the land on the bill:
+each property (bold, linked) then its parcels' names, a repeated name
+counted once, a name equal to the property's left out, unnamed counted
+("Betts Place: Betts Place - FSA 167 and 3 more parcels"); Details lines
+show the name over the number; missing list, match picker, Past due list
+and upload review name the land. (4) An amber note on a statement whose
+property is assigned to another entity than the bill, and the same note
+under Entity in the upload review. (5) Changing a statement's entity
+under Details now re-registers the account and moves the printed
+spelling from the old entity (components/taxes/taxLearn.ts
+reassignStatementEntity; No entity forgets both); before, only the
+statement changed and next year's bill came back under the old entity.
+Assistant schema/tax tool carry the name. Help: taxes.md, parcels.md.
+VERIFIED: lib/statementLand.test.ts (12), components/taxes/taxLearn.test.ts
+(5), 1170 tests pass, tsc clean, next build OK. Still open: no 2025 bill on
+file for Edgehill, none for 2024/2025 Riverfront; 2026 bills not yet on
+file for VLM/DMC (Mitchell, Phinizy), Rockhouse, WST (Sledge), VLM (Redd),
+and Blythe 008.000 (never on a bill); the app has parcel 02 04 18 0 000
+007.000 twice under Rockhouse-Morgan.
+
 2026-11-20 (PERSONAL PROPERTY BILLS; migration 0055 applied to the live
 database and the code committed and pushed to main that day). Stuart
 sent the 2026 Lawrence notice for account 14620 (ALBEMARLE CORP, parcel

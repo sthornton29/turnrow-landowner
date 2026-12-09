@@ -87,6 +87,7 @@ export interface ParcelGeo {
   acres: number | null;
   deeded_acres: number | null;
   source: string | null;
+  name: string | null; // the owner's name for the parcel (migration 0056)
   boundary_geojson: MultiPolygon | null;
   created_at: string;
   updated_at: string;

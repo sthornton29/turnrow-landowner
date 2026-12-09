@@ -1,6 +1,6 @@
 # Turnrow Landowner capabilities digest
 
-Generated 2026-11-20, version 0.1.0, build f86fd18. Compiled from docs/help; regenerate with npm run help:build.
+Generated 2026-12-09, version 0.1.0, build b782a5c. Compiled from docs/help; regenerate with npm run help:build.
 
 # What Turnrow Landowner does NOT do
 
@@ -1038,8 +1038,10 @@ Neighbor parcels are drawn live from public county records and are never saved t
 
 A parcel is one county tax parcel inside a property. Open one from the Parcels list on its property's page, or tap it on the map and choose **View full page**.
 
+A parcel can have a **name** in your own words, such as "River North - Field" or "Front, Around Shop, Dwight House, Farm House", so a tax bill reads as land instead of numbers. The name heads the parcel page and shows beside the parcel number on the property page, the Parcels list, the map panel, and every tax statement line. Set or change it with **Edit** (or **Edit details** in the map panel). It is optional.
+
 - **Acres**: map acres worked out from the drawn boundary (**Acres (GIS)**), and **Deeded acres** when the county supplied them.
-- **Details**: county, where the parcel came from, and notes. **Edit** changes the parcel number, county, and notes.
+- **Details**: name, parcel number, county, where the parcel came from, and notes. **Edit** changes the name, parcel number, county, and notes.
 - **View on map** opens the map on this parcel.
 - **Tax statements**: one row per year this parcel is on a statement, with this parcel's tax, the statement's total when that is a different amount, and what has been paid toward this parcel's share. Tap the year to open that year on Property Taxes.
 - **Documents and photos**: **Add document** files a deed, survey, or photo on this parcel.
@@ -1246,18 +1248,24 @@ Track every county tax statement and what you paid on it, and make sure every pa
 
 The page opens on the latest tax year that has statements. Pick another year from the tax year list at the top. Tiles show the parcels, how many are on a statement, total due, total paid, and outstanding for that year. When your land sits in entities, a table breaks the year down by entity, and the entity list at the top narrows the page to one.
 
+In the by-entity table, **Parcels covered** counts the entity's own parcels (those on properties assigned to it) that are on any statement this year, whichever entity the bill is filed under, so it never reads more than the entity has. Due, paid, and outstanding follow the entity each statement is filed under.
+
 Two notices can sit above the year view:
 
 - A red **Past due** box lists statements from any year that still have a balance after their delinquent date, each with a link to show it in its own tax year. If one was paid, record the payment on its statement.
 - From October 1, an amber note says so when no statements for the current year are on file yet.
 
-Parcels not yet on a statement for the year are listed by property (expand one to see its parcel numbers). One statement usually covers a whole property, so one upload clears the row.
+Parcels not yet on a statement for the year are listed by property (expand one to see its parcels, by name and number). One statement usually covers a whole property, so one upload clears the row.
 
 **Tax report** opens the report for the year shown. See the Property tax report topic.
 
 ## Statements and their lines
 
 A statement is how the county billed you: a county, the number it bills on (an account number, a receipt or key number, or the parcel number), the taxpayer as printed, the tax year, the total, and the due and delinquent dates. Under it are its **lines**, one per parcel block printed on the statement, each with the numbers the county printed for it, its appraised and assessed values, and its tax. One statement can cover a whole account across many parcels, or a single parcel. Tap **Details** on a statement to see its lines, its payments, and the uploaded file.
+
+Under each statement's account number is the **land on the bill**: each property it covers, in bold (tap it to open the property), followed by your names for its parcels, such as "Betts Place: Betts Place - FSA 167 and 3 more parcels" or "River: River North - Field, Tweedy Place (3 parcels)". A parcel's name is set on the parcel (see Parcel pages); a parcel without one is counted, not named. In **Details**, each line shows the parcel's name above its number.
+
+When a property on the bill is assigned to a different entity than the one the statement is filed under, an amber note says so (for example, "Edgehill is under VLM/EPM/DMC, but this bill is filed under Martin Trusts"). If the bill is right, change the property's entity on its page; if not, change the statement's **Entity** under Details. The next bill on the same account follows the entity you choose.
 
 The page counts a parcel as covered for a year when a line links to it. Business personal property lines are never parcels: they count in what you owe and paid, under the statement's entity, but not in parcel coverage. See Personal property bills below.
 
@@ -1308,7 +1316,7 @@ Lines that still do not match wait under **Unmatched lines** on the Property Tax
 
 ## Taxpayer and entity
 
-The taxpayer name as printed is matched to your entities, tolerating county typos, and a "C/O" name is the signal when the county bills in care of someone. When the name fits two entities equally well, or fits one only by an initial, the entity is left blank and the review asks you to pick. Confirming a statement registers its account to that entity and saves the printed spelling, so later statements on the same account are labeled for you.
+The taxpayer name as printed is matched to your entities, tolerating county typos, and a "C/O" name is the signal when the county bills in care of someone. When the name fits two entities equally well, or fits one only by an initial, the entity is left blank and the review asks you to pick. Confirming a statement registers its account to that entity and saves the printed spelling, so later statements on the same account are labeled for you. When a parcel on the bill sits on a property assigned to a different entity than the one picked, an amber note under **Entity** names the property and its entity, so a bill on a registered account that changed hands is caught before it is saved.
 
 ## The Tax Change Report
 
@@ -1340,7 +1348,7 @@ Tick **Remember these due and delinquent dates** in the review to make those dat
 
 - **The same parcel is on two statements.** A parcel carries one line per tax year. The upload does not save a statement when one of its lines matches a parcel that already has a line for that year on another statement, and it names the parcel. A statement for the same county, account, and tax year as one already on file is skipped; delete the saved one first if the upload should replace it.
 - **Taxes in Income?** Statement totals count as expected expense in their tax year and payments as actual expense in the year they were paid, netted against rent and timber income and routed to properties by line.
-- **A statement landed on the wrong entity.** Open **Details** and tap **Change** beside Entity. That changes this statement only. The account stays registered to the earlier entity, so next year's statement arrives labeled with it; pick the right entity in that review and the account is registered to it from then on.
+- **A statement landed on the wrong entity.** Open **Details** and tap **Change** beside Entity. The account is registered to the entity you pick and the taxpayer spelling printed on this bill moves with it, so next year's statement on the account arrives under the right entity. Other years' statements on the account keep their own entity; change each one that is wrong. Choosing **No entity** forgets the account, and the next bill is matched by its printed name.
 - **Who can see statements?** Admins see everything. Other members see the statements of the entities shared with them; lines not matched to a parcel and personal property lines are visible to admins only.
 
 # Property tax report  (page: /taxes/report)

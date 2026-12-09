@@ -13,7 +13,7 @@ export default async function TaxUploadPage() {
   const { supabase, profile } = await requireAdmin("/taxes");
 
   const [parcels, properties, entities, aliases, accounts, identifiers, defaults, labeled] = await Promise.all([
-    supabase.from("parcels").select("id, parcel_number, county, property_id").order("parcel_number"),
+    supabase.from("parcels").select("id, parcel_number, county, property_id, name").order("parcel_number"),
     supabase.from("properties").select("id, name, entity_id").order("name"),
     supabase.from("entities").select("id, name").order("name"),
     supabase.from("entity_aliases").select("entity_id, alias"),
@@ -39,6 +39,7 @@ export default async function TaxUploadPage() {
         county: p.county,
         property_id: p.property_id,
         property_name: propertyName.get(p.property_id) ?? null,
+        name: p.name ?? null,
       }))}
       properties={(properties.data ?? []).map((p) => ({ id: p.id, name: p.name, entity_id: p.entity_id ?? null }))}
       entities={(entities.data ?? []).map((e) => ({ id: e.id, name: e.name, aliases: aliasesBy.get(e.id) ?? [] }))}

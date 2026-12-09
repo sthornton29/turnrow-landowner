@@ -86,8 +86,8 @@ export default async function ParcelSummaryPage({
   return (
     <div className="mx-auto max-w-5xl space-y-5 p-4 md:p-6">
       <SummaryHeader
-        typeLabel="Parcel"
-        name={`Parcel ${parcel.parcel_number}`}
+        typeLabel={parcel.name ? `Parcel ${parcel.parcel_number}` : "Parcel"}
+        name={parcel.name || `Parcel ${parcel.parcel_number}`}
         keyFigure={`${formatAcres(parcel.acres)} acres${parcel.deeded_acres != null ? ` (deeded ${formatAcres(parcel.deeded_acres)})` : ""}`}
         breadcrumb={[
           { href: "/properties", label: "Properties" },
@@ -107,6 +107,8 @@ export default async function ParcelSummaryPage({
 
       <DetailsCard
         rows={[
+          ["Name", parcel.name],
+          ["Parcel number", parcel.parcel_number],
           ["Acres (GIS)", formatAcres(parcel.acres)],
           [
             "Deeded acres",

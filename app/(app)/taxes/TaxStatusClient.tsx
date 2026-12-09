@@ -16,12 +16,21 @@ import {
   type TaxStatementRow,
 } from "@/lib/tax";
 import { IDENTIFIER_KIND_LABELS, type IdentifierKind, type PrintedIdentifier } from "@/lib/taxIdentifiers";
-import { confirmLineParcel, countyLookup, importParcelHref, loadStoredIdentifiers } from "@/components/taxes/taxLearn";
+import { confirmLineParcel, countyLookup, importParcelHref, loadStoredIdentifiers, reassignStatementEntity } from "@/components/taxes/taxLearn";
 import { matchLineViaCounty, type CountyLineMatch } from "@/lib/taxMatch";
 import { isPersonalPropertyStatement, labelForAccount, personalPropertyAccounts, statementsToRelabel } from "@/lib/personalProperty";
 import TaxChangeReport from "@/components/taxes/TaxChangeReport";
 import EntityDocuments from "@/components/documents/EntityDocuments";
 import { NO_ENTITY } from "@/lib/entities";
+import {
+  coveredCount,
+  coveredParcelIds as parcelsOnAStatement,
+  entityMismatches,
+  groupDetail,
+  parcelLabel,
+  parcelName,
+  statementLand,
+} from "@/lib/statementLand";
 
 interface Parcel {
   id: string;
@@ -29,6 +38,7 @@ interface Parcel {
   county: string | null;
   property_id: string;
   acres: number | null;
+  name?: string | null; // the owner's name for the parcel (migration 0056)
 }
 
 const inputClass = "rounded-lg border border-gray-300 px-2 py-1.5 text-sm";
@@ -145,6 +155,7 @@ export default function TaxStatusClient({
   }, [supabase]);
 
   const propertyName = new Map(properties.map((p) => [p.id, p.name]));
+  const propertyById = new Map(properties.map((p) => [p.id, p]));
   const parcelById = new Map(parcels.map((p) => [p.id, p]));
   const entityName = (id: string | null | undefined) =>
     id ? (entities.find((e) => e.id === id)?.name ?? "Entity") : null;
@@ -191,9 +202,11 @@ export default function TaxStatusClient({
     (r) => !entityFilter || (r.entity_id ?? NO_ENTITY) === entityFilter
   );
   const personalMissing = personalRows.filter((r) => r.missing);
-  const coveredParcelIds = new Set(
-    visibleLines.filter((l) => l.line_type === "real_property" && l.parcel_id).map((l) => l.parcel_id!)
-  );
+  // A parcel is covered when any statement this year has a line for it,
+  // whatever entity the bill is filed under: a parcel with a bill is not
+  // missing, and an entity's count is only its own parcels (it read
+  // "7 of 6" when a bill was filed under another entity's name).
+  const coveredParcelIds = parcelsOnAStatement(yearLines);
   const missingParcels = visibleParcels.filter((p) => !coveredParcelIds.has(p.id));
   // The missing list grouped by property (name order), so 80 parcels
   // read as 20 properties, each with one upload link.
@@ -299,7 +312,7 @@ export default function TaxStatusClient({
           key,
           name: key === NO_ENTITY ? "No entity" : (entities.find((e) => e.id === key)?.name ?? "Entity"),
           parcels: entityParcels.length,
-          covered: new Set(entityLines.filter((l) => l.line_type === "real_property" && l.parcel_id).map((l) => l.parcel_id)).size,
+          covered: coveredCount(entityParcels, coveredParcelIds),
           due,
           paid,
           outstanding,
@@ -307,7 +320,7 @@ export default function TaxStatusClient({
       })
       .filter((r): r is NonNullable<typeof r> => r !== null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [entities, entityFilter, parcels, yearLines, paidByStatement, linesByStatement, statements]);
+  }, [entities, entityFilter, parcels, yearLines, paidByStatement, linesByStatement, statements, properties]);
   // Each rollup row formatted once, for both the table (md and up) and
   // the phone list below md, so the two can never show different figures.
   const rollupRows = entityRollup.map((r) => ({
@@ -442,15 +455,25 @@ export default function TaxStatusClient({
     reload();
   }
 
+  // The account and the printed spelling follow the entity chosen here,
+  // so next year's bill on the account arrives under it
+  // (reassignStatementEntity).
   async function setStatementEntity(statement: TaxStatementRow, entityId: string) {
     setError(null);
-    const { error: err } = await supabase
-      .from("tax_statements")
-      .update({ entity_id: entityId || null, entity_evidence: entityId ? "Set by hand" : null })
-      .eq("id", statement.id);
+    const err = await reassignStatementEntity(supabase, {
+      orgId,
+      statementId: statement.id,
+      fromEntityId: statement.entity_id ?? null,
+      toEntityId: entityId || null,
+      county: statement.county ?? null,
+      state: statement.state ?? null,
+      accountNumber: statement.account_number ?? null,
+      taxpayerPrinted: statement.taxpayer_name_printed ?? null,
+    });
     if (err) {
-      // The picker stays open with the old entity still saved.
+      // The picker stays open; reload shows what was saved.
       setError(friendlyDbError(err, "Could not change the entity. Please try again."));
+      reload();
       return;
     }
     setEditingEntity(null);
@@ -624,7 +647,8 @@ export default function TaxStatusClient({
           <option value="">Match to parcel...</option>
           {parcels.map((p) => (
             <option key={p.id} value={p.id}>
-              {p.parcel_number} · {propertyName.get(p.property_id) ?? ""}
+              {p.parcel_number}
+              {parcelName(p) ? ` · ${parcelName(p)}` : ""} · {propertyName.get(p.property_id) ?? ""}
             </option>
           ))}
         </select>
@@ -663,6 +687,14 @@ export default function TaxStatusClient({
         ))}
       </span>
     );
+  }
+
+  // The properties a statement is for, by name ("Betts Place, Trinity
+  // Mountain"), for one-line mentions such as the Past due list.
+  function landNames(s: TaxStatementRow): string {
+    return statementLand(linesByStatement.get(s.id) ?? [], parcelById, propertyById)
+      .map((g) => g.propertyName)
+      .join(", ");
   }
 
   function statementLabel(s: TaxStatementRow) {
@@ -705,6 +737,7 @@ export default function TaxStatusClient({
                       </span>
                     ) : parcel ? (
                       <span>
+                        {parcelName(parcel) ? <span className="block font-medium text-gray-900">{parcelName(parcel)}</span> : null}
                         <Link href={`/parcels/${parcel.id}`} className="font-medium text-kelly-700 hover:underline">
                           {parcel.parcel_number}
                         </Link>
@@ -784,7 +817,8 @@ export default function TaxStatusClient({
                 <span>
                   {s.tax_year} · {s.county ? `${s.county} · ` : ""}
                   {statementLabel(s)}
-                  {labelOf(s) ? ` (${labelOf(s)})` : ""}: {formatDollars(Math.max(s.amount_due - (paidByStatement.get(s.id) ?? 0), 0))} unpaid, delinquent since{" "}
+                  {labelOf(s) ? ` (${labelOf(s)})` : ""}
+                  {landNames(s) ? ` · ${landNames(s)}` : ""}: {formatDollars(Math.max(s.amount_due - (paidByStatement.get(s.id) ?? 0), 0))} unpaid, delinquent since{" "}
                   {formatDate(s.delinquent_date)}
                 </span>
                 <button
@@ -824,7 +858,7 @@ export default function TaxStatusClient({
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         {[
           { label: "Parcels", value: formatNumber(visibleParcels.length) },
-          { label: "Parcels on a statement", value: `${formatNumber(coveredParcelIds.size)} of ${formatNumber(visibleParcels.length)}` },
+          { label: "Parcels on a statement", value: `${formatNumber(coveredCount(visibleParcels, coveredParcelIds))} of ${formatNumber(visibleParcels.length)}` },
           { label: "Total due", value: formatDollars(totalDue) },
           { label: "Total paid", value: formatDollars(totalPaid) },
           { label: "Outstanding", value: formatDollars(totalOutstanding) },
@@ -943,7 +977,7 @@ export default function TaxStatusClient({
           </h2>
           <p className="border-b border-gray-100 px-4 py-2 text-xs text-gray-500">
             Grouped by property. A statement usually covers every parcel on a property, so one upload
-            clears a whole row. Expand a property to see its parcel numbers.
+            clears a whole row. Expand a property to see its parcels.
           </p>
           <ul className="divide-y divide-gray-100">
             {missingByProperty.map((g) => (
@@ -969,7 +1003,9 @@ export default function TaxStatusClient({
                   <ul className="bg-gray-50 px-4 pb-2 pl-10 text-sm text-gray-700">
                     {g.parcels.map((p) => (
                       <li key={p.id} className="py-1">
-                        Parcel {p.parcel_number}
+                        <Link href={`/parcels/${p.id}`} className="hover:underline">
+                          {parcelLabel(p)}
+                        </Link>
                         {p.county && p.county !== g.county ? ` · ${p.county}` : ""}
                       </li>
                     ))}
@@ -1129,6 +1165,10 @@ export default function TaxStatusClient({
               const unmatched = sLines.filter((l) => l.line_type === "real_property" && !l.parcel_id).length;
               const personal = isPersonalPropertyStatement(sLines);
               const covers = labelOf(s);
+              // The land on the bill: each property, then the owner's
+              // names for its parcels (migration 0056).
+              const land = statementLand(sLines, parcelById, propertyById);
+              const mismatched = entityMismatches(s.entity_id, land);
               const statementPayments = payments.filter((p) => p.tax_statement_id === s.id);
               return (
                 <li
@@ -1158,6 +1198,28 @@ export default function TaxStatusClient({
                           <span className="ml-2 rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-700">Personal property</span>
                         ) : null}
                       </span>
+                      {land.length > 0 ? (
+                        <span className="block text-sm text-gray-700">
+                          {land.map((g, i) => {
+                            const detail = groupDetail(g);
+                            return (
+                              <span key={g.propertyId}>
+                                {i > 0 ? <span className="text-gray-400"> · </span> : null}
+                                <Link href={`/properties/${g.propertyId}`} className="font-semibold text-pine-900 hover:underline">
+                                  {g.propertyName}
+                                </Link>
+                                {detail ? `: ${detail}` : null}
+                              </span>
+                            );
+                          })}
+                        </span>
+                      ) : null}
+                      {mismatched.length > 0 ? (
+                        <span className="block text-xs font-medium text-amber-800">
+                          {mismatched.map((g) => `${g.propertyName} is under ${entityName(g.entityId) ?? "another entity"}`).join("; ")}, but this bill is
+                          filed under {entityName(s.entity_id)}. If the bill is right, change the property&apos;s entity; if not, change the entity under Details.
+                        </span>
+                      ) : null}
                       <span className="block text-xs text-gray-500">
                         {s.taxpayer_name_printed ?? ""}
                         {s.entity_id ? (

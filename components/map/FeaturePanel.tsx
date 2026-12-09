@@ -88,6 +88,7 @@ export const EDIT_FIELDS: Record<EntityType, EditField[]> = {
     { key: "notes", label: "Notes", input: "textarea" },
   ],
   parcel: [
+    { key: "name", label: "Name", input: "text" },
     { key: "parcel_number", label: "Parcel number", input: "text", required: true },
     { key: "county", label: "County", input: "text" },
     { key: "notes", label: "Notes", input: "textarea" },
@@ -475,7 +476,9 @@ export default function FeaturePanel({
   const issue = isIssue ? (row as MaintenanceIssueGeo) : null;
   const title =
     entityType === "parcel"
-      ? `Parcel ${(row as ParcelGeo).parcel_number}`
+      ? (row as ParcelGeo).name?.trim()
+        ? `${(row as ParcelGeo).name!.trim()} · Parcel ${(row as ParcelGeo).parcel_number}`
+        : `Parcel ${(row as ParcelGeo).parcel_number}`
       : issue
         ? issueTitle(issue)
         : ((row as { name?: string }).name ?? "");

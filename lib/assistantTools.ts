@@ -358,8 +358,8 @@ const taxesStatus: ToolImpl = async (supabase, input) => {
     all<{ tax_statement_id: string; amount: number; paid_date: string }>(
       supabase.from("tax_payments").select("tax_statement_id, amount, paid_date")
     ),
-    all<{ id: string; property_id: string; parcel_number: string; county: string | null }>(
-      supabase.from("parcels").select("id, property_id, parcel_number, county")
+    all<{ id: string; property_id: string; parcel_number: string; county: string | null; name: string | null }>(
+      supabase.from("parcels").select("id, property_id, parcel_number, county, name")
     ),
     fetchProperties(supabase),
   ]);
@@ -376,7 +376,7 @@ const taxesStatus: ToolImpl = async (supabase, input) => {
       county: s.county ?? null,
       account_number: s.account_number,
       taxpayer_as_printed: s.taxpayer_name_printed,
-      parcels: matched.map((p) => ({ parcel_number: p!.parcel_number, property: propName.get(p!.property_id) ?? null })),
+      parcels: matched.map((p) => ({ parcel_number: p!.parcel_number, name: p!.name ?? null, property: propName.get(p!.property_id) ?? null })),
       lines: sLines.length,
       unmatched_lines: sLines.filter((l) => l.line_type === "real_property" && !l.parcel_id).length,
       personal_property_lines: sLines.filter((l) => l.line_type === "personal_property").length,
@@ -392,7 +392,7 @@ const taxesStatus: ToolImpl = async (supabase, input) => {
   const covered = new Set(lines.filter((l) => l.line_type === "real_property" && l.parcel_id).map((l) => l.parcel_id));
   const missing = parcels
     .filter((p) => !covered.has(p.id))
-    .map((p) => ({ parcel_number: p.parcel_number, property: propName.get(p.property_id) ?? null, county: p.county }));
+    .map((p) => ({ parcel_number: p.parcel_number, name: p.name ?? null, property: propName.get(p.property_id) ?? null, county: p.county }));
   return {
     sources: [
       `${statements.length} tax statement${statements.length === 1 ? "" : "s"} for ${year} and ${payments.length} recorded tax payment${payments.length === 1 ? "" : "s"}`,

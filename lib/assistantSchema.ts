@@ -11,7 +11,7 @@ Acres columns are computed from geometry in PostGIS. Prefer the *_geo views for 
 
 LAND
 - properties_geo(id, name, county, state, notes, acres, fsa_numbers text[], entity_id, boundary_geojson)
-- parcels_geo(id, property_id, parcel_number, county, notes, acres, deeded_acres, source, boundary_geojson)
+- parcels_geo(id, property_id, parcel_number, county, notes, acres, deeded_acres, source, name, boundary_geojson)   -- name: the owner's name for the parcel, e.g. 'River North - Field' (nullable)
 - fields_geo(id, property_id, name, notes, acres, irrigated_acres, boundary_geojson)   -- "Ag Fields" in the app; dryland = acres - irrigated_acres
 - pastures_geo(id, property_id, name, notes, acres)   -- shown to users as "Pasture/Grassland"
 - wetlands_geo(id, property_id, name, notes, acres)   -- open wetlands only; forested bottomland is a timber stand
