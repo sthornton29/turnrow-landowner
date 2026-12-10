@@ -4,7 +4,7 @@ route: /taxes
 group: Property Taxes
 order: 1
 updated: 2026-12-09
-keywords: property tax, statement, parcel name, which property, land on the bill, entity differs, filed under, parcels covered, coverage, upload, account, parcel match, personal property, business personal property, contents within business, equipment, no parcel, what it covers, label, bill not on file, PPIN, identifiers, lines, reconcile, completeness, unpaid, delinquent, past due, due date, last day to pay, batch pay, check number, county calendar, remember dates, confirm all ready, delete statement, assessed value, appraised value, personal property, tax year, entity, taxpayer, change report, year over year, effective rate, current use, class iii, homestead, exemption, appeal, spike, pdf
+keywords: property tax, statement, by property, per property, by entity, courthouse packet, receipt, paid personally, paid by, owners, shares, reimbursement, accountant, parcel name, which property, land on the bill, entity differs, filed under, parcels covered, coverage, upload, account, parcel match, personal property, business personal property, contents within business, equipment, no parcel, what it covers, label, bill not on file, PPIN, identifiers, lines, reconcile, completeness, unpaid, delinquent, past due, due date, last day to pay, batch pay, check number, county calendar, remember dates, confirm all ready, delete statement, assessed value, appraised value, personal property, tax year, entity, taxpayer, change report, year over year, effective rate, current use, class iii, homestead, exemption, appeal, spike, pdf
 ---
 ## What this page is for
 
@@ -13,6 +13,10 @@ Track every county tax statement and what you paid on it, and make sure every pa
 The page opens on the latest tax year that has statements. Pick another year from the tax year list at the top. Tiles show the parcels, how many are on a statement, total due, total paid, and outstanding for that year. When your land sits in entities, a table breaks the year down by entity, and the entity list at the top narrows the page to one.
 
 In the by-entity table, **Parcels covered** counts the entity's own parcels (those on properties assigned to it) that are on any statement this year, whichever entity the bill is filed under, so it never reads more than the entity has. Due, paid, and outstanding follow the entity each statement is filed under.
+
+**By property.** Tap the arrow beside an entity to open it into its properties, each with its parcels covered, due, paid, and outstanding; **Show every property** opens them all. The property rows always add up to the entity's row. Tap an entity's name (or pick it at the top) and the table becomes **by property** for that entity alone, with a total. A property with no bill this year still shows, with 0 parcels covered. Personal property and lines not yet matched to a parcel get rows of their own. When a bill is filed under one entity for land another holds, the tax shows where it is billed ("held by ..., billed here") and the property's own row says where its tax went ("$300.00 billed under ..."), so it is never counted twice.
+
+Under the page title are links to what is built on the statements: the **Courthouse packet** (see its topic), and for admins **Owners and shares**, **Reimbursements**, and **Paid personally, for the accountant**.
 
 Two notices can sit above the year view:
 
@@ -60,11 +64,11 @@ You then review the statements found. Each row shows the county, year, billing n
 
 Nothing saves without confirmation. Each confirmed statement files its source file in Documents under Property taxes, linked back to the statement.
 
-**Deleting a statement.** **Delete statement**, under **Details**, is for admins and asks first. It then removes the statement with its lines, its recorded payments, and the files attached to it. When one uploaded PDF holds several statements, the file is kept for the others until the last of them is deleted.
+**Deleting a statement.** **Delete statement**, under **Details**, is for admins and asks first. It then removes the statement with its lines, its recorded payments, and the files attached to it. When one uploaded PDF holds several statements, the file is kept for the others until the last of them is deleted. A receipt filed on the statement that also covers payments on other bills is moved to one of those bills, not deleted.
 
 **Additional bills.** Some years a county prints a parcel twice on one statement, its regular tax and an additional bill. Those are saved as one line for the parcel with the two amounts added together, since a parcel carries one line per tax year. The review shows which lines will be combined before you confirm.
 
-**Postcard bills and master receipts.** A bill that prints only a total (no parcel lines) can still be confirmed; the gap is kept on the statement and shown on the Property Taxes page. A county master receipt that summarizes several accounts may be read as its own statement; use **Skip this statement**, because the accounts on it are already counted on their own statements.
+**Postcard bills and master receipts.** A bill that prints only a total (no parcel lines) can still be confirmed; the gap is kept on the statement and shown on the Property Taxes page. A county master receipt that summarizes several accounts may be read as its own statement; use **Skip this statement**, because the accounts on it are already counted on their own statements. A receipt is not uploaded here at all: add it to the payment it proves (see Paying).
 
 ## How parcels are matched
 
@@ -98,6 +102,10 @@ Some bills print a market value one year and the value the tax was figured on th
 
 **Record payment** on a statement takes the date paid, the amount (partial payments are fine), a check number or method, and a memo. To pay several with one check, tick the box on each statement and tap **Record payment for selected**: it records the remaining balance of each with one date and one check number. A payment that would bring the total paid above the statement total asks first, and an overpaid statement shows a chip saying by how much. Recorded payments are listed under **Details**, each with **Delete**.
 
+**Who paid.** Once owners are set up (see Owners and shares), the payment form and the batch bar have a list that reads **Paid by the entity** or **Paid personally by** an owner. Pick the owner when they paid the county out of their own pocket. That is what the Reimbursements page and the accountant's report read. Under **Details**, each payment shows who paid, and an admin can change it there.
+
+**Receipts.** Add the county's receipt when you record a payment (**Receipt** in the payment form, or **Receipt for all** in the batch bar for one receipt that covers every selected bill, such as a master receipt). For a payment already on file, open **Details** and tap **Add receipt** beside it; if other payments were made the same day with the same check number, the app offers to use the receipt for them too. The file is saved in Documents as a Tax receipt and the payment links to it (**Receipt**). **Remove** takes it off the payment and leaves the file in Documents.
+
 A payment applies to the whole statement; Income and the parcel and property pages spread it across the statement's parcels by each line's share of the tax. Status (Paid, Partially paid, Unpaid, Delinquent) is always computed from payments and the delinquent date, never typed. Outstanding adds up each statement's own balance, so an overpayment on one statement never hides a balance on another.
 
 ## Due dates
@@ -113,4 +121,5 @@ Tick **Remember these due and delinquent dates** in the review to make those dat
 - **The same parcel is on two statements.** A parcel carries one line per tax year. The upload does not save a statement when one of its lines matches a parcel that already has a line for that year on another statement, and it names the parcel. A statement for the same county, account, and tax year as one already on file is skipped; delete the saved one first if the upload should replace it.
 - **Taxes in Income?** Statement totals count as expected expense in their tax year and payments as actual expense in the year they were paid, netted against rent and timber income and routed to properties by line.
 - **A statement landed on the wrong entity.** Open **Details** and tap **Change** beside Entity. The account is registered to the entity you pick and the taxpayer spelling printed on this bill moves with it, so next year's statement on the account arrives under the right entity. Other years' statements on the account keep their own entity; change each one that is wrong. Choosing **No entity** forgets the account, and the next bill is matched by its printed name.
-- **Who can see statements?** Admins see everything. Other members see the statements of the entities shared with them; lines not matched to a parcel and personal property lines are visible to admins only.
+- **Who can see statements?** Admins see everything. Other members see the statements of the entities shared with them; lines not matched to a parcel and personal property lines are visible to admins only. Owners and shares, Reimbursements, and the accountant's report are for admins only.
+- **What do I take to the courthouse?** The **Courthouse packet**: a summary of an entity's parcels and bills for one county, then the scanned statements with your parcel names written on them. See its topic.

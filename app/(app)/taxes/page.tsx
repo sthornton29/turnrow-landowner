@@ -16,6 +16,7 @@ export default async function TaxesPage() {
     { data: lines, error: linesErr },
     { data: payments, error: paymentsErr },
     { data: entities },
+    { data: owners },
   ] = await Promise.all([
     supabase
       .from("parcels")
@@ -26,6 +27,9 @@ export default async function TaxesPage() {
     supabase.from("tax_statement_lines").select("*").order("line_no"),
     supabase.from("tax_payments").select("*").order("paid_date"),
     supabase.from("entities").select("id, name").order("name"),
+    // The people who own shares of tracts and may pay a bill personally
+    // (migration 0057); none yet reads as an empty list.
+    supabase.from("owners").select("id, name").order("name"),
   ]);
 
   // A failed read must not look like "no statements, $0.00 due".
@@ -51,6 +55,7 @@ export default async function TaxesPage() {
         initialLines={lines ?? []}
         initialPayments={payments ?? []}
         entities={entities ?? []}
+        owners={owners ?? []}
       />
     </Suspense>
   );

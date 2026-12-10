@@ -1,5 +1,87 @@
 # Turnrow Landowner: Project Summary
 
+2026-12-09, later the same day (COURTHOUSE PACKET, TAX BY PROPERTY, OWNERS
+AND SHARES, REIMBURSEMENTS, RECEIPTS AND THE ACCOUNTANT'S REPORT; migration
+0057 applied to the live database that evening with Stuart's go-ahead,
+before the code went to main: the order matters, because the statement
+upload now writes tax_statements.source_pages). Stuart asked for four
+things. (1) COURTHOUSE
+PACKET, /taxes/packet (anyone who sees the statements): for one tax year,
+entity and county, a summary of every parcel on the bills (parcel number,
+our name, property, acres, appraised, tax, statement totals, parcels on no
+statement) followed by the scanned statements with our name for each
+parcel written on a copy in red beside its block; the stored file is never
+changed. lib/taxPacket.ts builds the packet (name = parcels.name, else the
+property's); components/taxes/taxPacketPdf.ts makes the PDF (jsPDF summary
+through components/taxes/pdfSheet.ts, pdf-lib copies the statement pages
+and draws the names, rotation and crop box handled); a box unticks the
+names for scans already marked by hand. The scanned pages print statement
+by statement in the summary's order, whatever order they were scanned in
+(packetPageOrder). WHERE a name goes comes from a new
+read, /api/extract kind "tax_locate" (app/api/extract/taxLocateCall.ts,
+claude-opus-5-5, one page image per request, structured output, refusal
+and truncation answered 422): the browser renders each stored page at the
+largest size the model does not shrink (lib/taxLocate.ts locateRenderSize),
+the model returns each parcel block's printed numbers and a blank spot
+beside it, blocks are matched to lines by printed identifier (never the
+account number), and the place is saved once as fractions of the page
+(tax_statement_lines.note_page/note_x/note_y/note_width; tax_statements.
+source_pages and located_at), so a page is read one time, by an admin
+pressing "Find the parcels on the scans" ("Search again" per file). New
+uploads save source_pages at confirm. (2) BY PROPERTY: the by-entity table
+on Property Taxes opens each entity into its properties (arrow, or "Show
+every property"), and with one entity picked it becomes "by property"
+with a total; personal property and unmatched lines get their own rows;
+tax billed under another entity than the property's is shown where it is
+billed and noted on the property's row (lib/taxByProperty.ts taxRollup;
+property rows always add to the entity row). (3) OWNERS AND SHARES,
+/taxes/owners (admins): owners are the PEOPLE behind a tract (tables
+owners, property_owners with share_pct); shares short of 100% are flagged,
+never normalized. A payment can be marked "Paid personally by" an owner
+(tax_payments.paid_by_owner_id) in the payment form, the batch bar and
+under Details. REIMBURSEMENTS, /taxes/reimbursements (admins): what each
+co-owner owes the one who paid (payment spread to lines by tax, line to
+parcel to property, property split by shares; personal property, unmatched
+lines and properties with no owners stay with the payer), paybacks
+recorded per payment oldest first (tax_reimbursements), a one-page PDF per
+co-owner (lib/taxOwners.ts, components/taxes/ownerTaxPdf.ts). (4) RECEIPTS
+AND THE ACCOUNTANT: a receipt file can be added to a payment
+(tax_payments.receipt_document_id, a Documents row of type tax_receipt;
+one master receipt can stand behind many payments; deleting a statement
+moves a receipt other bills still use). /taxes/accountant (admins): by
+calendar year PAID and owner, what each paid the county, the co-owners'
+share of it, their own share of what a co-owner paid, what moved between
+them, and receipt on file or not; the PDF appends the receipt files. It
+says in print that what is deductible is the accountant's call. RLS in
+0057: owners readable by every member and written by admins;
+property_owners read follows the property, admin writes;
+tax_reimbursements admins only (lib/entityScopePolicies.test.ts covers
+all three). On a database without 0057 the three owner pages show a
+"needs a database update" notice and everything else works as before. Help:
+taxes.md, tax-report.md, new tax-packet.md, tax-owners.md,
+tax-reimbursements.md, tax-accountant.md. Assistant schema carries the new
+columns and tables. VERIFIED: lib/taxLocate.test.ts (22),
+lib/taxPacket.test.ts (10), lib/taxByProperty.test.ts (7),
+lib/taxOwners.test.ts, 1224 tests pass, tsc clean, next build OK. On
+localhost against the live data, after 0057: "Find the parcels on the
+scans" run on all 18 scanned 2026 files (24 statements), all 75 parcel
+names placed; packets downloaded for Martin Trusts (4 pages, 6 names) and
+Albemarle Corporation in Lawrence (27 pages, 56 names). In the Albemarle
+packet every one of the 56 typed names was measured against the scan
+under it: none sits on print or on the handwriting already there; one
+very long name (the McGregor tract's) runs across a thin form rule and
+stays readable. The first download showed the pages in scan order while
+the summary promised its own order; fixed (packetPageOrder) and
+downloaded again. By-property rows add to each entity (Albemarle 60 of 61,
+$18,308.79). The three owner pages load empty. Reimbursement and
+accountant PDFs were checked only with made-up owners. NOT VERIFIED: the
+owner, reimbursement, receipt and accountant screens with real rows (no
+owners entered yet). NOTES: the 2026 scans already carry the names in
+Stuart's red handwriting with an L-number in front ("L-03 N. Hill Field");
+parcels.name has no L-number. The live data has parcel 02 04 18 0 000
+007.000 twice under Rockhouse-Morgan; the packet's missing list shows
+both.
+
 2026-12-09 (PARCEL NAMES, LAND ON EACH STATEMENT, COVERAGE COUNT;
 migration 0056 applied to the live database, code pushed to main). Stuart
 uploaded six 2026 Lawrence notices (one scan, accounts 911007, 311600,

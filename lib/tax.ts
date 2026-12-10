@@ -28,6 +28,10 @@ export interface TaxStatementRow {
   // What the bill covers, in the owner's words (migration 0055); kept
   // the same on every statement of one county account.
   label?: string | null;
+  // Pages of the uploaded file that are this statement, and when its
+  // pages were searched for parcel blocks (migration 0057).
+  source_pages?: number[] | null;
+  located_at?: string | null;
 }
 
 export interface TaxStatementLineRow {
@@ -52,6 +56,13 @@ export interface TaxStatementLineRow {
   match_source: "identifier" | "manual" | "name" | "spatial" | "migrated" | null;
   match_evidence: string | null;
   confirmed: boolean;
+  // Where the owner's name for the parcel is written on a copy of the
+  // bill (migration 0057, lib/taxLocate.ts): page of the stored file and
+  // a position as fractions of the page.
+  note_page?: number | null;
+  note_x?: number | null;
+  note_y?: number | null;
+  note_width?: number | null;
 }
 
 // A payment is applied at the statement level; its expense is spread
@@ -96,6 +107,10 @@ export interface TaxPaymentRow {
   amount: number;
   method: string | null;
   memo: string | null;
+  // The owner who paid the county personally (null: the entity paid) and
+  // the receipt for the payment, a Documents row (migration 0057).
+  paid_by_owner_id?: string | null;
+  receipt_document_id?: string | null;
 }
 
 export interface CountyDefault {

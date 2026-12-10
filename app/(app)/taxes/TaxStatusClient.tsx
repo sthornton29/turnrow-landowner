@@ -9,7 +9,6 @@ import { formatDate, formatDollars, formatNumber, plural, todayISO } from "@/lib
 import {
   TAX_STATUS_CLASSES,
   TAX_STATUS_LABELS,
-  allocationBasis,
   taxStatus,
   type TaxPaymentRow,
   type TaxStatementLineRow,
@@ -21,6 +20,9 @@ import { matchLineViaCounty, type CountyLineMatch } from "@/lib/taxMatch";
 import { isPersonalPropertyStatement, labelForAccount, personalPropertyAccounts, statementsToRelabel } from "@/lib/personalProperty";
 import TaxChangeReport from "@/components/taxes/TaxChangeReport";
 import EntityDocuments from "@/components/documents/EntityDocuments";
+import { uploadDocument } from "@/components/documents/classify";
+import { taxRollup, type PropertyRollupRow } from "@/lib/taxByProperty";
+import type { OwnerRow } from "@/lib/taxOwners";
 import { NO_ENTITY } from "@/lib/entities";
 import {
   coveredCount,
@@ -64,6 +66,7 @@ export default function TaxStatusClient({
   initialLines,
   initialPayments,
   entities,
+  owners = [],
   canUpload = true,
 }: {
   orgId: string;
@@ -73,6 +76,9 @@ export default function TaxStatusClient({
   initialLines: TaxStatementLineRow[];
   initialPayments: TaxPaymentRow[];
   entities: Array<{ id: string; name: string }>;
+  // The people who own shares of tracts and may pay a bill personally
+  // (migration 0057). Empty until some are added under Owners and shares.
+  owners?: OwnerRow[];
   // The viewer is an admin. Cosmetic gate: statement creation is admin
   // work (RLS enforces), and Delete statement is shown to admins only.
   canUpload?: boolean;
@@ -115,6 +121,14 @@ export default function TaxStatusClient({
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [batchDate, setBatchDate] = useState(todayIso);
   const [batchMethod, setBatchMethod] = useState("");
+  // Who paid the selected bills personally ("" = the entity) and the one
+  // receipt that covers them all (a county master receipt).
+  const [batchPaidBy, setBatchPaidBy] = useState("");
+  const [batchReceipt, setBatchReceipt] = useState<File | null>(null);
+  // The payment a receipt is being uploaded to.
+  const [uploadingReceipt, setUploadingReceipt] = useState<string | null>(null);
+  // Entities opened to their properties in the by-entity table.
+  const [openEntities, setOpenEntities] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
   // A payment being saved: its button is off until the save answers, so
   // a double click cannot record it twice.
@@ -282,58 +296,74 @@ export default function TaxStatusClient({
   // unpaid balance on another.
   const totalOutstanding = yearStatements.reduce((s, x) => s + Math.max(x.amount_due - (paidByStatement.get(x.id) ?? 0), 0), 0);
 
-  // Per-entity rollup: lines give coverage and due; payments spread by
-  // each line's share of its WHOLE statement (allocationBasis), not of
-  // the lines this viewer can see, so a member who cannot see every line
-  // gets the same paid figures as an admin. Outstanding is added up line
-  // by line for the same reason as the total above.
-  const entityRollup = useMemo(() => {
-    if (entities.length === 0 || entityFilter) return [];
-    const keys = [...entities.map((e) => e.id), NO_ENTITY];
-    return keys
-      .map((key) => {
-        const entityParcels = parcels.filter((p) => entityOfParcel(p) === key);
-        const entityLines = yearLines.filter((l) => entityOfLine(l) === key);
-        if (entityParcels.length === 0 && entityLines.length === 0) return null;
-        let due = 0;
-        let paid = 0;
-        let outstanding = 0;
-        for (const l of entityLines) {
-          due += l.tax_due;
-          const siblings = linesByStatement.get(l.tax_statement_id) ?? [];
-          const lineTotal = siblings.reduce((a, x) => a + x.tax_due, 0);
-          const stmtPaid = paidByStatement.get(l.tax_statement_id) ?? 0;
-          const basis = allocationBasis(statementById.get(l.tax_statement_id), lineTotal);
-          const linePaid = lineTotal > 0 ? (stmtPaid * l.tax_due) / basis : stmtPaid / Math.max(siblings.length, 1);
-          paid += linePaid;
-          outstanding += Math.max(l.tax_due - linePaid, 0);
-        }
-        return {
-          key,
-          name: key === NO_ENTITY ? "No entity" : (entities.find((e) => e.id === key)?.name ?? "Entity"),
-          parcels: entityParcels.length,
-          covered: coveredCount(entityParcels, coveredParcelIds),
-          due,
-          paid,
-          outstanding,
-        };
-      })
-      .filter((r): r is NonNullable<typeof r> => r !== null);
+  // The year by entity, and each entity by property, from one function
+  // (lib/taxByProperty.ts) so an entity's line and its properties always
+  // agree. Payments spread by each line's share of its WHOLE statement,
+  // so a member who cannot see every line gets the same paid figures as
+  // an admin; outstanding is added up line by line.
+  const rollup = useMemo(
+    () =>
+      entities.length === 0
+        ? []
+        : taxRollup({
+            entityKeys: [...entities.map((e) => e.id), NO_ENTITY],
+            parcels,
+            properties,
+            yearLines,
+            linesByStatement,
+            statementById,
+            paidByStatement,
+            covered: coveredParcelIds,
+          }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [entities, entityFilter, parcels, yearLines, paidByStatement, linesByStatement, statements, properties]);
-  // Each rollup row formatted once, for both the table (md and up) and
-  // the phone list below md, so the two can never show different figures.
-  const rollupRows = entityRollup.map((r) => ({
-    key: r.key,
-    name: r.name,
-    nameClass: r.key === NO_ENTITY ? "text-gray-500" : "text-gray-900",
-    coverage: `${formatNumber(r.covered)} of ${formatNumber(r.parcels)}`,
-    coverageClass: r.covered < r.parcels ? "font-medium text-amber-700" : "",
+    [entities, parcels, properties, lines, statements, paidByStatement, linesByStatement, year]
+  );
+  const entityLabel = (key: string) => (key === NO_ENTITY ? "No entity" : (entities.find((e) => e.id === key)?.name ?? "Entity"));
+  const money = (r: { due: number; paid: number; outstanding: number }) => ({
     due: formatDollars(r.due),
     paid: formatDollars(r.paid),
     outstanding: formatDollars(r.outstanding),
     outstandingClass: r.outstanding > 0.005 ? "font-medium text-red-700" : "",
+  });
+  const coverage = (r: { covered: number; parcels: number }) => ({
+    coverage: `${formatNumber(r.covered)} of ${formatNumber(r.parcels)}`,
+    coverageClass: r.covered < r.parcels ? "font-medium text-amber-700" : "",
+  });
+  const propertyRow = (p: PropertyRollupRow) => ({
+    key: p.key,
+    name: p.name,
+    propertyId: p.propertyId,
+    // A bill filed under one entity for land another holds shows on both:
+    // the tax where it is billed, the parcels where they are held.
+    note: [
+      p.heldBy ? `held by ${entityLabel(p.heldBy)}, billed here` : null,
+      ...p.billedElsewhere.map((b) => `${formatDollars(b.due)} billed under ${entityLabel(b.entityKey)}`),
+    ]
+      .filter(Boolean)
+      .join("; "),
+    ...(p.parcels > 0 ? coverage(p) : { coverage: "", coverageClass: "" }),
+    ...money(p),
+  });
+  // Each rollup row formatted once, for both the table (md and up) and
+  // the phone list below md, so the two can never show different figures.
+  const rollupRows = rollup.map((r) => ({
+    key: r.key,
+    name: entityLabel(r.key),
+    nameClass: r.key === NO_ENTITY ? "text-gray-500" : "text-gray-900",
+    ...coverage(r),
+    ...money(r),
+    properties: r.properties.map(propertyRow),
   }));
+  // One entity in view: its properties are the table.
+  const filteredRollup = entityFilter ? (rollupRows.find((r) => r.key === entityFilter) ?? null) : null;
+  const toggleEntity = (key: string) =>
+    setOpenEntities((set) => {
+      const next = new Set(set);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  const ownerName = (id: string | null | undefined) => (id ? (owners.find((o) => o.id === id)?.name ?? "an owner") : null);
 
   // Midnight of today's Central date: the delinquent date itself counts
   // as delinquent, and the server and the browser agree on which day it is.
@@ -345,6 +375,60 @@ export default function TaxStatusClient({
   const pastDue = statements
     .filter((s) => statusOf(s) === "delinquent")
     .sort((a, b) => a.tax_year - b.tax_year || (a.county ?? "").localeCompare(b.county ?? ""));
+
+  // A receipt is a Documents file (type Tax receipt) attached to the
+  // statement it was uploaded on; every payment it covers points at it
+  // (tax_payments.receipt_document_id), so one county master receipt can
+  // stand behind many bills.
+  async function saveReceipt(file: File, statement: TaxStatementRow, paymentIds: string[], paidDate: string): Promise<string | null> {
+    const saved = await uploadDocument(supabase, {
+      orgId,
+      entityType: "tax_statement",
+      entityId: statement.id,
+      file,
+      docType: "tax_receipt",
+      title: `Property tax receipt, ${statement.county ? `${statement.county} County ` : ""}${statement.tax_year}, paid ${formatDate(paidDate)}`,
+      aiSuggestedType: null,
+    });
+    if ("error" in saved) return saved.error;
+    const { error: err } = await supabase.from("tax_payments").update({ receipt_document_id: saved.id }).in("id", paymentIds);
+    return err ? friendlyDbError(err, "The receipt was saved to Documents but could not be tied to the payment. Add it again from the payment.") : null;
+  }
+
+  async function addReceipt(payment: TaxPaymentRow, statement: TaxStatementRow, file: File) {
+    if (uploadingReceipt) return;
+    setError(null);
+    // The same check often pays several bills: offer the receipt to them.
+    const method = (payment.method ?? "").trim().toLowerCase();
+    const sameCheck = method
+      ? payments.filter((x) => x.id !== payment.id && !x.receipt_document_id && x.paid_date === payment.paid_date && (x.method ?? "").trim().toLowerCase() === method)
+      : [];
+    const also =
+      sameCheck.length > 0 &&
+      window.confirm(
+        `${plural(sameCheck.length, "other payment")} ${sameCheck.length === 1 ? "was" : "were"} made on ${formatDate(payment.paid_date)} with ${payment.method}. Use this receipt for ${sameCheck.length === 1 ? "it" : "them"} too?`
+      );
+    setUploadingReceipt(payment.id);
+    const err = await saveReceipt(file, statement, [payment.id, ...(also ? sameCheck.map((x) => x.id) : [])], payment.paid_date);
+    setUploadingReceipt(null);
+    if (err) setError(err);
+    reload();
+  }
+
+  async function removeReceipt(payment: TaxPaymentRow) {
+    if (!window.confirm("Take this receipt off the payment? The file stays in Documents.")) return;
+    setError(null);
+    const { error: err } = await supabase.from("tax_payments").update({ receipt_document_id: null }).eq("id", payment.id);
+    if (err) setError(friendlyDbError(err, "Could not change the payment. Please try again."));
+    reload();
+  }
+
+  async function setPaidBy(payment: TaxPaymentRow, ownerId: string) {
+    setError(null);
+    const { error: err } = await supabase.from("tax_payments").update({ paid_by_owner_id: ownerId || null }).eq("id", payment.id);
+    if (err) setError(friendlyDbError(err, "Could not change who paid. Please try again."));
+    reload();
+  }
 
   async function recordPayment(statement: TaxStatementRow, formData: FormData) {
     if (savingPayment) return;
@@ -368,20 +452,32 @@ export default function TaxStatusClient({
     ) {
       return;
     }
+    const paidBy = String(formData.get("paid_by") ?? "");
+    const receipt = formData.get("receipt");
     setSavingPayment(true);
-    const { error: err } = await supabase.from("tax_payments").insert({
-      organization_id: orgId,
-      tax_statement_id: statement.id,
-      paid_date: paidDate,
-      amount,
-      method: String(formData.get("method") ?? "").trim() || null,
-      memo: String(formData.get("memo") ?? "").trim() || null,
-    });
-    setSavingPayment(false);
-    if (err) {
+    const { data: saved, error: err } = await supabase
+      .from("tax_payments")
+      .insert({
+        organization_id: orgId,
+        tax_statement_id: statement.id,
+        paid_date: paidDate,
+        amount,
+        method: String(formData.get("method") ?? "").trim() || null,
+        memo: String(formData.get("memo") ?? "").trim() || null,
+        ...(paidBy ? { paid_by_owner_id: paidBy } : {}),
+      })
+      .select("id")
+      .single();
+    if (err || !saved) {
+      setSavingPayment(false);
       setPaymentError(friendlyDbError(err, "Could not record the payment. Please try again."));
       return;
     }
+    // The payment is on file; a receipt that fails to save says so and
+    // can be added again from the payment under Details.
+    const receiptErr = receipt instanceof File && receipt.size > 0 ? await saveReceipt(receipt, statement, [saved.id as string], paidDate) : null;
+    setSavingPayment(false);
+    if (receiptErr) setError(`The payment was recorded, but the receipt was not saved. ${receiptErr}`);
     setRecordingFor(null);
     reload();
   }
@@ -399,6 +495,7 @@ export default function TaxStatusClient({
         amount: Math.max(s.amount_due - (paidByStatement.get(s.id) ?? 0), 0),
         method: batchMethod.trim() || null,
         memo: null,
+        ...(batchPaidBy ? { paid_by_owner_id: batchPaidBy } : {}),
       }))
       .filter((r) => r.amount > 0);
     if (rows.length === 0) {
@@ -410,14 +507,22 @@ export default function TaxStatusClient({
       return;
     }
     setSavingPayment(true);
-    const { error: err } = await supabase.from("tax_payments").insert(rows);
-    setSavingPayment(false);
-    if (err) {
+    const { data: saved, error: err } = await supabase.from("tax_payments").insert(rows).select("id, tax_statement_id");
+    if (err || !saved) {
+      setSavingPayment(false);
       setBatchError(friendlyDbError(err, "Could not record the payments. Please try again."));
       return;
     }
+    // One receipt for the lot: filed on the first bill, tied to them all.
+    const first = statementById.get(rows[0].tax_statement_id);
+    const receiptErr =
+      batchReceipt && first ? await saveReceipt(batchReceipt, first, saved.map((x) => x.id as string), batchDate) : null;
+    setSavingPayment(false);
+    if (receiptErr) setError(`The payments were recorded, but the receipt was not saved. ${receiptErr}`);
     setSelected(new Set());
     setBatchMethod("");
+    setBatchPaidBy("");
+    setBatchReceipt(null);
     reload();
   }
 
@@ -532,18 +637,34 @@ export default function TaxStatusClient({
       setError(friendlyDbError(docsErr, "Could not delete the statement. Nothing was changed; please try again."));
       return;
     }
+    // A receipt filed here that also stands behind payments on OTHER
+    // bills (a master receipt) moves to one of those bills instead of
+    // being deleted with this one.
+    const kept = new Set<string>();
+    for (const d of docs ?? []) {
+      const other = payments.find((x) => x.receipt_document_id === d.id && x.tax_statement_id !== statement.id);
+      if (!other) continue;
+      const { error: moveErr } = await supabase.from("documents").update({ entity_id: other.tax_statement_id }).eq("id", d.id as string);
+      if (moveErr) {
+        setDeleting(null);
+        setError(friendlyDbError(moveErr, "Could not delete the statement. Nothing was changed; please try again."));
+        return;
+      }
+      kept.add(d.id as string);
+    }
     const { error: delErr } = await supabase.from("tax_statements").delete().eq("id", statement.id);
     if (delErr) {
       setDeleting(null);
       setError(friendlyDbError(delErr, "Could not delete the statement. Nothing was changed; please try again."));
       return;
     }
-    if (docs && docs.length > 0) {
+    const ownDocs = (docs ?? []).filter((d) => !kept.has(d.id as string));
+    if (ownDocs.length > 0) {
       // A multi-statement source PDF shares ONE storage object across the
       // sibling statements' documents rows; only remove paths no other
       // row (any entity) still references.
-      const ids = docs.map((d) => d.id as string);
-      const paths = Array.from(new Set(docs.map((d) => d.storage_path as string)));
+      const ids = ownDocs.map((d) => d.id as string);
+      const paths = Array.from(new Set(ownDocs.map((d) => d.storage_path as string)));
       const { data: others, error: othersErr } = await supabase
         .from("documents")
         .select("storage_path")
@@ -603,6 +724,20 @@ export default function TaxStatusClient({
         <input name="amount" type="number" step="0.01" min="0.01" required defaultValue={remaining || ""} placeholder="Amount" className={`${inputClass} w-28`} />
         <input name="method" placeholder="Check # / method" className={`${inputClass} w-36`} />
         <input name="memo" placeholder="Memo" className={`${inputClass} min-w-20 flex-1`} />
+        {owners.length > 0 ? (
+          <select name="paid_by" defaultValue="" className={inputClass} title="Who paid the county">
+            <option value="">Paid by the entity</option>
+            {owners.map((o) => (
+              <option key={o.id} value={o.id}>
+                Paid personally by {o.name}
+              </option>
+            ))}
+          </select>
+        ) : null}
+        <label className="flex items-center gap-1.5 text-xs text-gray-600">
+          Receipt
+          <input name="receipt" type="file" accept="application/pdf,image/jpeg,image/png" className="max-w-52 text-xs" />
+        </label>
         <button
           type="submit"
           disabled={savingPayment}
@@ -700,6 +835,66 @@ export default function TaxStatusClient({
   function statementLabel(s: TaxStatementRow) {
     const kind = ACCOUNT_KIND_LABEL[s.account_kind ?? "other"] ?? "Number";
     return s.account_number ? `${kind} ${s.account_number}` : (s.taxpayer_name_printed ?? "Statement");
+  }
+
+  // One property of an entity, as a table row and as a phone row; the
+  // same formatted figures feed both.
+  type PropertyRow = (typeof rollupRows)[number]["properties"][number];
+  function propertyNameCell(p: PropertyRow) {
+    return (
+      <>
+        {p.propertyId ? (
+          <Link href={`/properties/${p.propertyId}`} className="font-medium text-pine-900 hover:underline">
+            {p.name}
+          </Link>
+        ) : (
+          <span className="text-gray-700">{p.name}</span>
+        )}
+        {p.note ? <span className="block text-xs text-amber-800">{p.note}</span> : null}
+      </>
+    );
+  }
+  function propertyTableRow(p: PropertyRow, namePad: string, keyPrefix = "", rowClass = "") {
+    return (
+      <tr key={keyPrefix + p.key} className={"border-b border-gray-100 last:border-0 " + rowClass}>
+        <td className={`${namePad} py-1.5`}>{propertyNameCell(p)}</td>
+        <td className="px-4 py-1.5 text-right tabular-nums">
+          <span className={p.coverageClass}>{p.coverage}</span>
+        </td>
+        <td className="px-4 py-1.5 text-right tabular-nums">{p.due}</td>
+        <td className="px-4 py-1.5 text-right tabular-nums">{p.paid}</td>
+        <td className="px-4 py-1.5 text-right tabular-nums">
+          <span className={p.outstandingClass}>{p.outstanding}</span>
+        </td>
+      </tr>
+    );
+  }
+  function figureGrid(r: { coverage: string; coverageClass: string; due: string; paid: string; outstanding: string; outstandingClass: string }) {
+    return (
+      <span className="mt-1.5 grid grid-cols-2 gap-x-4 gap-y-1.5 font-normal">
+        {[
+          { label: "Parcels covered", value: r.coverage, cls: r.coverageClass },
+          { label: "Due", value: r.due, cls: "" },
+          { label: "Paid", value: r.paid, cls: "" },
+          { label: "Outstanding", value: r.outstanding, cls: r.outstandingClass },
+        ]
+          .filter((f) => f.value)
+          .map((f) => (
+            <span key={f.label} className="block min-w-0">
+              <span className="block text-xs text-gray-500">{f.label}</span>
+              <span className={"block tabular-nums " + f.cls}>{f.value}</span>
+            </span>
+          ))}
+      </span>
+    );
+  }
+  function propertyPhoneRow(p: PropertyRow) {
+    return (
+      <>
+        <span className="block">{propertyNameCell(p)}</span>
+        {figureGrid(p)}
+      </>
+    );
   }
 
   function linesTable(s: TaxStatementRow) {
@@ -805,6 +1000,28 @@ export default function TaxStatusClient({
         </span>
       </div>
 
+      <nav className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+        <Link
+          href={`/taxes/packet?year=${year}${entityFilter && entityFilter !== NO_ENTITY ? `&entity=${entityFilter}` : ""}`}
+          className="font-medium text-kelly-700 hover:underline"
+        >
+          Courthouse packet
+        </Link>
+        {canUpload ? (
+          <>
+            <Link href="/taxes/owners" className="font-medium text-kelly-700 hover:underline">
+              Owners and shares
+            </Link>
+            <Link href="/taxes/reimbursements" className="font-medium text-kelly-700 hover:underline">
+              Reimbursements
+            </Link>
+            <Link href="/taxes/accountant" className="font-medium text-kelly-700 hover:underline">
+              Paid personally, for the accountant
+            </Link>
+          </>
+        ) : null}
+      </nav>
+
       {/* Past due, any year */}
       {pastDue.length > 0 ? (
         <section className="rounded-xl border border-red-200 bg-red-50 p-3">
@@ -893,9 +1110,67 @@ export default function TaxStatusClient({
         </div>
       </details>
 
-      {rollupRows.length > 0 ? (
+      {filteredRollup ? (
         <section className="rounded-xl border border-gray-200 bg-white">
-          <h2 className="border-b border-gray-200 px-4 py-3 text-base font-semibold text-gray-900">{year} by entity</h2>
+          <h2 className="flex flex-wrap items-baseline gap-x-3 border-b border-gray-200 px-4 py-3 text-base font-semibold text-gray-900">
+            {year} by property
+            <span className="text-sm font-normal text-gray-500">{filteredRollup.name}</span>
+            <button type="button" onClick={() => setEntityFilter("")} className="ml-auto text-sm font-medium text-kelly-700 hover:underline">
+              All entities
+            </button>
+          </h2>
+          <div className="hidden overflow-x-auto md:block">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-gray-200 text-left text-xs uppercase tracking-wide text-gray-500">
+                  <th className="px-4 py-2">Property</th>
+                  <th className="px-4 py-2 text-right">Parcels covered</th>
+                  <th className="px-4 py-2 text-right">Due</th>
+                  <th className="px-4 py-2 text-right">Paid</th>
+                  <th className="px-4 py-2 text-right">Outstanding</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredRollup.properties.map((p) => propertyTableRow(p, "px-4"))}
+                <tr className="border-t border-gray-200 font-semibold">
+                  <td className="px-4 py-2">Total</td>
+                  <td className="px-4 py-2 text-right tabular-nums">
+                    <span className={filteredRollup.coverageClass}>{filteredRollup.coverage}</span>
+                  </td>
+                  <td className="px-4 py-2 text-right tabular-nums">{filteredRollup.due}</td>
+                  <td className="px-4 py-2 text-right tabular-nums">{filteredRollup.paid}</td>
+                  <td className="px-4 py-2 text-right tabular-nums">
+                    <span className={filteredRollup.outstandingClass}>{filteredRollup.outstanding}</span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <ul className="divide-y divide-gray-100 overflow-hidden rounded-b-xl text-sm md:hidden">
+            {filteredRollup.properties.map((p) => (
+              <li key={p.key} className="px-4 py-3">
+                {propertyPhoneRow(p)}
+              </li>
+            ))}
+            <li className="px-4 py-3 font-semibold">
+              <span className="block">Total</span>
+              {figureGrid(filteredRollup)}
+            </li>
+          </ul>
+        </section>
+      ) : !entityFilter && rollupRows.length > 0 ? (
+        <section className="rounded-xl border border-gray-200 bg-white">
+          <h2 className="flex flex-wrap items-baseline gap-x-3 border-b border-gray-200 px-4 py-3 text-base font-semibold text-gray-900">
+            {year} by entity
+            <span className="text-sm font-normal text-gray-500">open an entity to see it by property</span>
+            <button
+              type="button"
+              onClick={() => setOpenEntities(openEntities.size >= rollupRows.length ? new Set() : new Set(rollupRows.map((r) => r.key)))}
+              className="ml-auto text-sm font-medium text-kelly-700 hover:underline"
+            >
+              {openEntities.size >= rollupRows.length ? "Hide properties" : "Show every property"}
+            </button>
+          </h2>
           {/* md and up: the table. */}
           <div className="hidden overflow-x-auto md:block">
             <table className="w-full text-sm">
@@ -909,63 +1184,83 @@ export default function TaxStatusClient({
                 </tr>
               </thead>
               <tbody>
-                {rollupRows.map((row) => (
-                  <tr key={row.key} className="border-b border-gray-100 last:border-0">
-                    <td className="px-4 py-2">
-                      <button
-                        onClick={() => setEntityFilter(row.key)}
-                        className={"font-medium hover:underline " + row.nameClass}
-                      >
-                        {row.name}
-                      </button>
-                    </td>
-                    <td className="px-4 py-2 text-right tabular-nums">
-                      <span className={row.coverageClass}>{row.coverage}</span>
-                    </td>
-                    <td className="px-4 py-2 text-right tabular-nums">{row.due}</td>
-                    <td className="px-4 py-2 text-right tabular-nums">{row.paid}</td>
-                    <td className="px-4 py-2 text-right tabular-nums">
-                      <span className={row.outstandingClass}>{row.outstanding}</span>
-                    </td>
-                  </tr>
-                ))}
+                {rollupRows.map((row) => {
+                  const open = openEntities.has(row.key);
+                  return [
+                    <tr key={row.key} className="border-b border-gray-100 last:border-0">
+                      <td className="px-4 py-2">
+                        <span className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => toggleEntity(row.key)}
+                            aria-expanded={open}
+                            aria-label={`${open ? "Hide" : "Show"} the properties of ${row.name}`}
+                            className="-m-1 p-1 text-gray-400 hover:text-gray-700"
+                          >
+                            <span aria-hidden="true" className={"inline-block transition " + (open ? "rotate-90" : "")}>
+                              &#9656;
+                            </span>
+                          </button>
+                          <button onClick={() => setEntityFilter(row.key)} className={"text-left font-medium hover:underline " + row.nameClass}>
+                            {row.name}
+                          </button>
+                        </span>
+                      </td>
+                      <td className="px-4 py-2 text-right tabular-nums">
+                        <span className={row.coverageClass}>{row.coverage}</span>
+                      </td>
+                      <td className="px-4 py-2 text-right tabular-nums">{row.due}</td>
+                      <td className="px-4 py-2 text-right tabular-nums">{row.paid}</td>
+                      <td className="px-4 py-2 text-right tabular-nums">
+                        <span className={row.outstandingClass}>{row.outstanding}</span>
+                      </td>
+                    </tr>,
+                    ...(open ? row.properties.map((p) => propertyTableRow(p, "pl-11 pr-4", `${row.key}|`, "bg-gray-50")) : []),
+                  ];
+                })}
               </tbody>
             </table>
           </div>
           {/* Phones: one row per entity, the name on its own line and the
               same figures as label/value pairs, so nothing scrolls
-              sideways. Tapping a row shows that entity only, as the name
-              does in the table. */}
+              sideways. Tapping the name shows that entity only, as it
+              does in the table; the arrow opens its properties. */}
           <ul className="divide-y divide-gray-100 overflow-hidden rounded-b-xl text-sm md:hidden">
-            {rollupRows.map((row) => (
-              <li key={row.key}>
-                <button
-                  type="button"
-                  onClick={() => setEntityFilter(row.key)}
-                  className="block w-full px-4 py-3 text-left hover:bg-gray-50"
-                >
-                  <span className="flex items-center gap-2">
-                    <span className={"min-w-0 flex-1 truncate font-medium " + row.nameClass}>{row.name}</span>
-                    <span aria-hidden="true" className="text-gray-400">
-                      &#8250;
+            {rollupRows.map((row) => {
+              const open = openEntities.has(row.key);
+              return (
+                <li key={row.key}>
+                  <div className="px-4 py-3">
+                    <span className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => toggleEntity(row.key)}
+                        aria-expanded={open}
+                        aria-label={`${open ? "Hide" : "Show"} the properties of ${row.name}`}
+                        className="-m-2 p-2 text-gray-400"
+                      >
+                        <span aria-hidden="true" className={"inline-block transition " + (open ? "rotate-90" : "")}>
+                          &#9656;
+                        </span>
+                      </button>
+                      <button type="button" onClick={() => setEntityFilter(row.key)} className={"min-w-0 flex-1 truncate text-left font-medium " + row.nameClass}>
+                        {row.name}
+                      </button>
                     </span>
-                  </span>
-                  <span className="mt-1.5 grid grid-cols-2 gap-x-4 gap-y-1.5">
-                    {[
-                      { label: "Parcels covered", value: row.coverage, cls: row.coverageClass },
-                      { label: "Due", value: row.due, cls: "" },
-                      { label: "Paid", value: row.paid, cls: "" },
-                      { label: "Outstanding", value: row.outstanding, cls: row.outstandingClass },
-                    ].map((f) => (
-                      <span key={f.label} className="block min-w-0">
-                        <span className="block text-xs text-gray-500">{f.label}</span>
-                        <span className={"block tabular-nums " + f.cls}>{f.value}</span>
-                      </span>
-                    ))}
-                  </span>
-                </button>
-              </li>
-            ))}
+                    {figureGrid(row)}
+                  </div>
+                  {open ? (
+                    <ul className="divide-y divide-gray-100 border-t border-gray-100 bg-gray-50">
+                      {row.properties.map((p) => (
+                        <li key={p.key} className="py-2.5 pl-9 pr-4">
+                          {propertyPhoneRow(p)}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </li>
+              );
+            })}
           </ul>
         </section>
       ) : null}
@@ -1126,6 +1421,25 @@ export default function TaxStatusClient({
           <span className="text-sm font-medium text-pine-900">{selected.size} selected</span>
           <input type="date" value={batchDate} onChange={(e) => setBatchDate(e.target.value)} className={inputClass} />
           <input value={batchMethod} onChange={(e) => setBatchMethod(e.target.value)} placeholder="Check # / method" className={`${inputClass} w-40`} />
+          {owners.length > 0 ? (
+            <select value={batchPaidBy} onChange={(e) => setBatchPaidBy(e.target.value)} className={inputClass} title="Who paid the county">
+              <option value="">Paid by the entity</option>
+              {owners.map((o) => (
+                <option key={o.id} value={o.id}>
+                  Paid personally by {o.name}
+                </option>
+              ))}
+            </select>
+          ) : null}
+          <label className="flex items-center gap-1.5 text-xs text-pine-900" title="One receipt that covers every selected bill, such as a county master receipt">
+            Receipt for all
+            <input
+              type="file"
+              accept="application/pdf,image/jpeg,image/png"
+              onChange={(e) => setBatchReceipt(e.target.files?.[0] ?? null)}
+              className="max-w-52 text-xs"
+            />
+          </label>
           <button
             onClick={recordBatch}
             disabled={savingPayment}
@@ -1373,10 +1687,55 @@ export default function TaxStatusClient({
                           <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">Payments</p>
                           <ul className="space-y-1">
                             {statementPayments.map((p) => (
-                              <li key={p.id} className="flex items-center gap-2">
+                              <li key={p.id} className="flex flex-wrap items-center gap-x-2 gap-y-1">
                                 <span>{formatDate(p.paid_date)}</span>
                                 <span className="font-medium">{formatDollars(p.amount)}</span>
                                 <span className="text-gray-500">{[p.method, p.memo].filter(Boolean).join(" · ")}</span>
+                                {/* Who paid: the entity, or an owner out of
+                                    their own pocket (the reimbursement and
+                                    accountant reports read this). */}
+                                {owners.length > 0 && canUpload ? (
+                                  <select
+                                    value={p.paid_by_owner_id ?? ""}
+                                    onChange={(e) => setPaidBy(p, e.target.value)}
+                                    className="rounded-lg border border-gray-300 px-1.5 py-0.5 text-xs text-gray-700"
+                                    title="Who paid the county"
+                                  >
+                                    <option value="">Paid by the entity</option>
+                                    {owners.map((o) => (
+                                      <option key={o.id} value={o.id}>
+                                        Paid personally by {o.name}
+                                      </option>
+                                    ))}
+                                  </select>
+                                ) : p.paid_by_owner_id ? (
+                                  <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-700">Paid personally by {ownerName(p.paid_by_owner_id)}</span>
+                                ) : null}
+                                {p.receipt_document_id ? (
+                                  <span className="flex items-center gap-1.5 text-xs">
+                                    <Link href={`/documents/${p.receipt_document_id}`} className="font-medium text-kelly-700 hover:underline">
+                                      Receipt
+                                    </Link>
+                                    <button onClick={() => removeReceipt(p)} className="text-gray-500 hover:underline">
+                                      Remove
+                                    </button>
+                                  </span>
+                                ) : (
+                                  <label className="cursor-pointer text-xs font-medium text-kelly-700 hover:underline">
+                                    {uploadingReceipt === p.id ? "Saving the receipt..." : "Add receipt"}
+                                    <input
+                                      type="file"
+                                      accept="application/pdf,image/jpeg,image/png"
+                                      disabled={uploadingReceipt !== null}
+                                      onChange={(e) => {
+                                        const file = e.target.files?.[0];
+                                        e.target.value = "";
+                                        if (file) addReceipt(p, s, file);
+                                      }}
+                                      className="sr-only"
+                                    />
+                                  </label>
+                                )}
                                 <button onClick={() => deleteTaxPayment(p.id)} className="ml-auto text-xs font-medium text-red-600 hover:underline">
                                   Delete
                                 </button>

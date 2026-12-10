@@ -764,6 +764,9 @@ export default function TaxUploadClient({
         label: s.label.trim() || null,
         entity_id: entity?.id ?? null,
         entity_evidence: entity ? s.entityEvidence : null,
+        // Which pages of the file are this statement (migration 0057), so
+        // the courthouse packet can pull this bill out of a many-bill scan.
+        source_pages: s.pages.length > 0 ? s.pages : null,
       })
       .select("id")
       .single();

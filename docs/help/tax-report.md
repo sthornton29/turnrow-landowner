@@ -10,6 +10,8 @@ keywords: tax report, protest packet, appeal packet, protest letter, worksheet, 
 
 On the Property Taxes page, **Tax report** reads every bill you uploaded together with the county's own parcel records. In this order it shows: the year's tax and why it changed, things worth a look (with dollars and a deadline where there is one), whether each parcel is getting current use and how its acres compare, tax per acre and as a share of income by property (with a **Personal property** row for bills on business contents or equipment, which have no parcel, and a **Not tied to a parcel** row for lines still to be matched), the values printed on the bills, next year's bills where the county records already show them, the dates to know, and tax paid by calendar year. Pick the year, entity, property, or county at the top; **Print or save PDF** prints it.
 
+Tax that an owner paid out of their own pocket has its own report for the accountant, by person, with the receipts attached: see Paid personally, for the accountant. The summary and stamped statements to hand in at the county are the Courthouse packet.
+
 The report is a worksheet to help you prepare, not legal or tax advice, and it says so under its title. Confirm deadlines and figures with the county, and tax questions with your accountant.
 
 Under the year's tax, the top box reads "No 2026 bills on file" (with the year you picked) when nothing is uploaded for that year. It reads "Paid in full" only when bills are on file and nothing is open.

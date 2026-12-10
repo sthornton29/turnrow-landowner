@@ -62,7 +62,13 @@ const sql51 = readFileSync(
   join(__dirname, "..", "supabase", "migrations", "0051_income_records.sql"),
   "utf8"
 );
-const sql = sql34 + sql37 + sql43 + sql45 + sql46 + sql47 + sql48 + sql49 + sql50 + sql51;
+// 0057 adds owners (org-wide names, admin writes), their shares of a
+// property, and reimbursements between owners (admins only).
+const sql57 = readFileSync(
+  join(__dirname, "..", "supabase", "migrations", "0057_tax_owners_receipts_packet.sql"),
+  "utf8"
+);
+const sql = sql34 + sql37 + sql43 + sql45 + sql46 + sql47 + sql48 + sql49 + sql50 + sql51 + sql57;
 const policyBlocks =
   sql34.slice(sql34.indexOf("-- ---- properties: the root")) +
   sql37.slice(sql37.indexOf("drop policy if exists documents_entity_scope")) +
@@ -102,7 +108,8 @@ const policyBlocks =
   sql51.slice(
     sql51.indexOf("create policy income_records_all"),
     sql51.indexOf("create trigger set_updated_at before update on public.income_records")
-  );
+  ) +
+  sql57.slice(sql57.indexOf("create policy owners_all"), sql57.indexOf("-- ---------------------------------------------------------------- 5. pages and name positions"));
 
 // The scoped-table list. Deliberately absent (documented in the
 // migration header): tenants, farm_connections (reads), county_tax_defaults,
@@ -146,6 +153,8 @@ const SCOPED_TABLES = [
   "parcel_valuations",
   "tax_valuation_notices",
   "income_records",
+  "property_owners",
+  "tax_reimbursements",
   "tax_statements",
   "tax_statement_lines",
   "tax_payments",
@@ -179,6 +188,15 @@ describe("migration 0034 entity scoping", () => {
     expect(sql).toMatch(/farm_connections_admin_delete on public\.farm_connections\s+as restrictive for delete/i);
     expect(sql).not.toMatch(/on public\.farm_connections\s+as restrictive for select/i);
     expect(sql).not.toMatch(/on public\.farm_connections\s+as restrictive for all/i);
+  });
+
+  it("lets every member read the owners' names and only an admin change them", () => {
+    expect(sql).toMatch(/owners_admin_insert on public\.owners\s+as restrictive for insert/i);
+    expect(sql).toMatch(/owners_admin_update on public\.owners\s+as restrictive for update/i);
+    expect(sql).toMatch(/owners_admin_delete on public\.owners\s+as restrictive for delete/i);
+    expect(sql).not.toMatch(/on public\.owners\s+as restrictive for (select|all)/i);
+    // A member with the property can read its shares; only an admin writes them.
+    expect(sql).toMatch(/property_owners_admin_delete on public\.property_owners\s+as restrictive for delete/i);
   });
 
   it("renames the roles and keeps the invite default in step", () => {

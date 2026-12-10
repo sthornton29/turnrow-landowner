@@ -1,6 +1,6 @@
 # Turnrow Landowner capabilities digest
 
-Generated 2026-12-09, version 0.1.0, build b782a5c. Compiled from docs/help; regenerate with npm run help:build.
+Generated 2026-12-10, version 0.1.0, build c332496. Compiled from docs/help; regenerate with npm run help:build.
 
 # What Turnrow Landowner does NOT do
 
@@ -1250,6 +1250,10 @@ The page opens on the latest tax year that has statements. Pick another year fro
 
 In the by-entity table, **Parcels covered** counts the entity's own parcels (those on properties assigned to it) that are on any statement this year, whichever entity the bill is filed under, so it never reads more than the entity has. Due, paid, and outstanding follow the entity each statement is filed under.
 
+**By property.** Tap the arrow beside an entity to open it into its properties, each with its parcels covered, due, paid, and outstanding; **Show every property** opens them all. The property rows always add up to the entity's row. Tap an entity's name (or pick it at the top) and the table becomes **by property** for that entity alone, with a total. A property with no bill this year still shows, with 0 parcels covered. Personal property and lines not yet matched to a parcel get rows of their own. When a bill is filed under one entity for land another holds, the tax shows where it is billed ("held by ..., billed here") and the property's own row says where its tax went ("$300.00 billed under ..."), so it is never counted twice.
+
+Under the page title are links to what is built on the statements: the **Courthouse packet** (see its topic), and for admins **Owners and shares**, **Reimbursements**, and **Paid personally, for the accountant**.
+
 Two notices can sit above the year view:
 
 - A red **Past due** box lists statements from any year that still have a balance after their delinquent date, each with a link to show it in its own tax year. If one was paid, record the payment on its statement.
@@ -1296,11 +1300,11 @@ You then review the statements found. Each row shows the county, year, billing n
 
 Nothing saves without confirmation. Each confirmed statement files its source file in Documents under Property taxes, linked back to the statement.
 
-**Deleting a statement.** **Delete statement**, under **Details**, is for admins and asks first. It then removes the statement with its lines, its recorded payments, and the files attached to it. When one uploaded PDF holds several statements, the file is kept for the others until the last of them is deleted.
+**Deleting a statement.** **Delete statement**, under **Details**, is for admins and asks first. It then removes the statement with its lines, its recorded payments, and the files attached to it. When one uploaded PDF holds several statements, the file is kept for the others until the last of them is deleted. A receipt filed on the statement that also covers payments on other bills is moved to one of those bills, not deleted.
 
 **Additional bills.** Some years a county prints a parcel twice on one statement, its regular tax and an additional bill. Those are saved as one line for the parcel with the two amounts added together, since a parcel carries one line per tax year. The review shows which lines will be combined before you confirm.
 
-**Postcard bills and master receipts.** A bill that prints only a total (no parcel lines) can still be confirmed; the gap is kept on the statement and shown on the Property Taxes page. A county master receipt that summarizes several accounts may be read as its own statement; use **Skip this statement**, because the accounts on it are already counted on their own statements.
+**Postcard bills and master receipts.** A bill that prints only a total (no parcel lines) can still be confirmed; the gap is kept on the statement and shown on the Property Taxes page. A county master receipt that summarizes several accounts may be read as its own statement; use **Skip this statement**, because the accounts on it are already counted on their own statements. A receipt is not uploaded here at all: add it to the payment it proves (see Paying).
 
 ## How parcels are matched
 
@@ -1334,6 +1338,10 @@ Some bills print a market value one year and the value the tax was figured on th
 
 **Record payment** on a statement takes the date paid, the amount (partial payments are fine), a check number or method, and a memo. To pay several with one check, tick the box on each statement and tap **Record payment for selected**: it records the remaining balance of each with one date and one check number. A payment that would bring the total paid above the statement total asks first, and an overpaid statement shows a chip saying by how much. Recorded payments are listed under **Details**, each with **Delete**.
 
+**Who paid.** Once owners are set up (see Owners and shares), the payment form and the batch bar have a list that reads **Paid by the entity** or **Paid personally by** an owner. Pick the owner when they paid the county out of their own pocket. That is what the Reimbursements page and the accountant's report read. Under **Details**, each payment shows who paid, and an admin can change it there.
+
+**Receipts.** Add the county's receipt when you record a payment (**Receipt** in the payment form, or **Receipt for all** in the batch bar for one receipt that covers every selected bill, such as a master receipt). For a payment already on file, open **Details** and tap **Add receipt** beside it; if other payments were made the same day with the same check number, the app offers to use the receipt for them too. The file is saved in Documents as a Tax receipt and the payment links to it (**Receipt**). **Remove** takes it off the payment and leaves the file in Documents.
+
 A payment applies to the whole statement; Income and the parcel and property pages spread it across the statement's parcels by each line's share of the tax. Status (Paid, Partially paid, Unpaid, Delinquent) is always computed from payments and the delinquent date, never typed. Outstanding adds up each statement's own balance, so an overpayment on one statement never hides a balance on another.
 
 ## Due dates
@@ -1349,13 +1357,155 @@ Tick **Remember these due and delinquent dates** in the review to make those dat
 - **The same parcel is on two statements.** A parcel carries one line per tax year. The upload does not save a statement when one of its lines matches a parcel that already has a line for that year on another statement, and it names the parcel. A statement for the same county, account, and tax year as one already on file is skipped; delete the saved one first if the upload should replace it.
 - **Taxes in Income?** Statement totals count as expected expense in their tax year and payments as actual expense in the year they were paid, netted against rent and timber income and routed to properties by line.
 - **A statement landed on the wrong entity.** Open **Details** and tap **Change** beside Entity. The account is registered to the entity you pick and the taxpayer spelling printed on this bill moves with it, so next year's statement on the account arrives under the right entity. Other years' statements on the account keep their own entity; change each one that is wrong. Choosing **No entity** forgets the account, and the next bill is matched by its printed name.
-- **Who can see statements?** Admins see everything. Other members see the statements of the entities shared with them; lines not matched to a parcel and personal property lines are visible to admins only.
+- **Who can see statements?** Admins see everything. Other members see the statements of the entities shared with them; lines not matched to a parcel and personal property lines are visible to admins only. Owners and shares, Reimbursements, and the accountant's report are for admins only.
+- **What do I take to the courthouse?** The **Courthouse packet**: a summary of an entity's parcels and bills for one county, then the scanned statements with your parcel names written on them. See its topic.
+
+# Paid personally, for the accountant  (page: /taxes/accountant)
+
+## What it is
+
+A report for the accountant of the property tax each owner paid the county **out of their own pocket**, so it can be taken on that person's own tax return. Open it from the Property Taxes page (**Paid personally, for the accountant**). It is for admins only.
+
+It reads the payments marked **Paid personally by** an owner, the owners' shares (see Owners and shares), the reimbursements between owners, and the receipts added to payments.
+
+## Reading it
+
+Pick the **calendar year the county was paid** (the year the money went out, which is not always the tax year on the bill) and, if you want one person, the owner.
+
+Each owner has a card with four figures:
+
+- **Paid to the county**: what they paid in that year.
+- **Co-owners' share of it**: the part of those payments that belongs to the other owners of the land, with how much has been paid back.
+- **Own share of tax a co-owner paid**: their part of what another owner paid the county that year, with how much they have paid back.
+- **Property tax borne**: paid to the county, less the co-owners' share, plus their own share of what a co-owner paid.
+
+Under the figures, one table lists what the owner paid (date, bill, property and their share of it, the amount, their own part, the co-owners' part, and whether a receipt is on file), and a second lists their share of tax a co-owner paid, with who paid and what has been paid back.
+
+The report shows who paid, who owns what share, and what has moved between owners. **How much is deductible, by whom, and in which year is for the accountant to decide.** The app does not prepare a tax return.
+
+## Receipts
+
+A payment shows **On file** when a receipt is attached to it and **None** when it is not. Add a receipt from the payment, under the statement's Details on the Property Taxes page; one master receipt can stand behind many payments.
+
+## The PDF
+
+**Download PDF with receipts** saves the report and then every receipt file behind it, numbered in the order the report lists them. A receipt that cannot be opened is named under the button and left out. **Print** prints the report as shown, without the receipt files.
+
+## Common questions
+
+- **A payment is missing.** It is only here if it is marked as paid personally, and in the year it was paid. Check the payment's date and who paid, under the statement's Details.
+- **Payments the entity made.** They are not in this report. The Property tax report's "Tax paid by calendar year" covers those by entity and property.
+
+# Owners and shares  (page: /taxes/owners)
+
+## What it is
+
+Some tracts are owned by several people, each with a share, and one of them pays the county out of their own pocket. **Owners and shares** is where you say who those people are and what share of each property is theirs. Open it from the Property Taxes page. It is for admins only.
+
+An **owner** here is a person (or a couple, or a trust) who files their own tax return. It is not the same as an entity: an entity holds title to a property; an owner is a person behind it who pays and deducts. A property with no owners listed is simply its entity's, and nothing about it changes.
+
+## Setting it up
+
+1. Under **Owners**, type each name as it should read on a report and tap **Add owner**.
+2. Under **Shares by property**, pick a property from **Add a property**, then add each owner with their share in percent. **Split evenly** gives the owners already on the property equal shares.
+
+Each property shows what its shares add to. If they do not add to 100%, the line turns amber and says how much is not assigned. Nothing stops you from saving shares that are short; the reports say so wherever that property comes up, and whatever is not assigned stays with the owner who paid.
+
+Every change saves at once. A share is changed by typing over it.
+
+## What the shares are used for
+
+When a payment on the Property Taxes page is marked **Paid personally by** an owner, the payment is spread over the bill's parcels by tax, each parcel follows its property, and the property's part is split by these shares. That feeds two pages:
+
+- **Reimbursements**: what each co-owner owes the one who paid.
+- **Paid personally, for the accountant**: each owner's part of the tax, by calendar year, with the receipts.
+
+Tax on personal property, on a line not matched to a parcel, or on a property with no owners listed is not split; it stays with whoever paid.
+
+## Removing an owner
+
+**Remove** asks first and says what goes with it: the owner's shares, and the "paid personally" mark on their payments. The payments themselves stay on their statements.
+
+# Courthouse packet  (page: /taxes/packet)
+
+## What it is
+
+The packet is what you hand the revenue commissioner with the check: for one entity, one county, and one tax year, a **summary** of every parcel on the bills, followed by the **scanned statements** themselves with your name for each parcel written beside it. Open it from **Courthouse packet** on the Property Taxes page.
+
+Pick the tax year, the entity, and the county at the top. **All entities** or **All counties** puts everything in one packet. The tiles show how many statements and parcels are in it, the total tax, what has been paid so far, and the balance.
+
+## The summary page
+
+The first page lists each statement (county, account number, taxpayer as printed) with its parcels: the parcel number, **our name** for it, the property, acres, appraised value, and tax, with the statement's total under them and the total for the whole packet at the end. Our name is the parcel's own name where it has one (set on the parcel page) and the property's name where it does not. Personal property bills are listed by what they cover.
+
+Parcels of the entity in that county that are on **no statement** for the year are listed at the bottom of the page and in an amber box on screen, so a missing bill can be asked about at the window.
+
+The page shows the same summary on screen before you download anything.
+
+## Parcel names on the statements
+
+The app writes each parcel's name on a copy of the scan, in red, on blank paper beside that parcel's block or row, the way you would write it by hand. Nothing printed is covered, and the file you uploaded is not changed.
+
+To do that it has to know where each parcel is printed. **Find the parcels on the scans** (admins) reads each page once and remembers the place for every parcel, so the search runs one time per statement, not every time you build a packet. It also works out which pages of a many-bill scan belong to which statement. Statements uploaded from now on already know their pages.
+
+- A name that has no place yet shows **(summary only)** in the on-screen summary. It is still on the summary page.
+- **Search again**, under **The scanned files**, repeats the search for one file if a name landed in the wrong place.
+- Untick **Write our parcel names on the statements** for scans that already carry the names in your own handwriting; the statements then go in exactly as scanned.
+
+## Downloading
+
+**Download the packet PDF** builds one file: the summary, then the statements in the same order. The line under the button says how many pages it has and how many names were written.
+
+Things the page will tell you:
+
+- **A scan has not been searched yet.** The statements go in as scanned, with names on the summary only, until an admin runs the search.
+- **A file also holds bills that are not in this packet.** Until the search has worked out the pages, the whole file goes in. After the search, only this packet's pages do.
+- **A statement has no scan on file.** It is in the summary only. Add the file under the statement's Details on the Property Taxes page.
+
+## Common questions
+
+- **A name is in the wrong spot.** Use **Search again** on that file. If it still lands badly on that county's form, untick the box and write that one by hand; use Contact support under the ? button so the form can be looked at.
+- **The name is wrong, not the place.** Names come from the parcel. Change it on the parcel page and build the packet again.
+- **Who can use it?** Anyone who can see the statements can build the packet. Running the search is for admins.
+
+# Reimbursements between owners  (page: /taxes/reimbursements)
+
+## What it is
+
+When one owner pays the county for a tract several people own, **Reimbursements** shows what each of the others owes them. Open it from the Property Taxes page. It is for admins only.
+
+It needs two things: the owners and their shares (see Owners and shares), and payments marked **Paid personally by** the owner who paid (see Paying in the Property taxes topic). Until both are there, the page lists those two steps.
+
+## Reading it
+
+There is one card for each pair, such as "Dee owes Ann", with the balance on the right. Each row is one property on one payment: when it was paid, the bill, the property, the tax that payment put on that property, the co-owner's share, and what they owe. Under the rows are any amounts already paid back and the balance still due.
+
+How the amount is worked out: a payment is spread over the bill's parcels by tax, each parcel follows its property, and the property's part is split by its owners' shares. Land the payer owns alone owes nothing. If the one who paid is not an owner of the tract at all, each owner owes their full share.
+
+Pick a **tax year** at the top to see one year's bills, or leave it on all years. Settled pairs are hidden until you tick **Show the settled ones**.
+
+An amber note appears when a property's shares do not add to 100%, or when an owner paid on a property that has no owners listed (that payment is not split).
+
+## Recording a reimbursement
+
+Tap **Record a reimbursement** on a card, then enter the date, the amount (it starts at the full balance), and a check number or memo. A part payment is fine; it is applied to the oldest payment first. Each recorded amount is listed on the card with **Delete**.
+
+## Asking for it
+
+**PDF for** the co-owner downloads a one-page statement to hand or send them: each payment, their share, what they have paid back, and the balance due. **Print** prints the page as it is shown.
+
+## Common questions
+
+- **A payment is missing.** It is only here if it is marked as paid personally. Open the statement's Details on the Property Taxes page and change who paid.
+- **The split looks wrong.** Check the property's shares under Owners and shares, and that the bill's lines are matched to the right parcels.
 
 # Property tax report  (page: /taxes/report)
 
 ## What it is
 
 On the Property Taxes page, **Tax report** reads every bill you uploaded together with the county's own parcel records. In this order it shows: the year's tax and why it changed, things worth a look (with dollars and a deadline where there is one), whether each parcel is getting current use and how its acres compare, tax per acre and as a share of income by property (with a **Personal property** row for bills on business contents or equipment, which have no parcel, and a **Not tied to a parcel** row for lines still to be matched), the values printed on the bills, next year's bills where the county records already show them, the dates to know, and tax paid by calendar year. Pick the year, entity, property, or county at the top; **Print or save PDF** prints it.
+
+Tax that an owner paid out of their own pocket has its own report for the accountant, by person, with the receipts attached: see Paid personally, for the accountant. The summary and stamped statements to hand in at the county are the Courthouse packet.
 
 The report is a worksheet to help you prepare, not legal or tax advice, and it says so under its title. Confirm deadlines and figures with the county, and tax questions with your accountant.
 

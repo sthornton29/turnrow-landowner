@@ -10,6 +10,8 @@ import {
 import { checkRateLimit, rateLimited429 } from "@/lib/rateLimit";
 import { MODEL_PDF_MAX_BYTES, UnsplittablePdfError, firstPages, pageCount, pageGroups, slicePages, splitPdf } from "./pdfChunks";
 import { TAX_SEGMENT_PROMPT, TAX_SEGMENT_TOOL, TAX_STATEMENT_PROMPT, TAX_STATEMENT_TOOL } from "./taxTools";
+import { LocateRefusedError, LocateTruncatedError, imageSize, locatePage } from "./taxLocateCall";
+import { resizedSize } from "@/lib/taxLocate";
 import { mergeUnsureFields } from "./unsureIndex";
 import { mergeFsaExtractions } from "@/lib/gov/fsaImport";
 import { spatialEvidenceFor } from "@/lib/spatialEvidence";
@@ -568,6 +570,7 @@ export async function POST(request: Request) {
   const allowsImages =
     kind === "tax" ||
     isTaxKind ||
+    kind === "tax_locate" ||
     kind === "payment" ||
     kind === "timber" ||
     kind === "timber_settlement" ||
@@ -612,6 +615,36 @@ export async function POST(request: Request) {
   }
 
   const client = new Anthropic();
+
+  // Where each parcel's block sits on ONE page of a scanned bill, for
+  // writing the owner's parcel names on the courthouse copy
+  // (lib/taxLocate.ts). The browser draws the page to an image at a size
+  // the reader does not shrink and sends that; positions come back in
+  // pixels of that image.
+  if (kind === "tax_locate") {
+    const mediaType = file.type === "image/png" ? "image/png" : file.type === "image/jpeg" ? "image/jpeg" : null;
+    const bytes = Buffer.from(await file.arrayBuffer());
+    const size = mediaType ? imageSize(bytes) : null;
+    if (!mediaType || !size) {
+      return NextResponse.json({ error: "Send one page as a JPEG or PNG image." }, { status: 400 });
+    }
+    // A larger image would be shrunk on the way in, and every position
+    // read from it would be off by that much.
+    const fit = resizedSize(size.width, size.height);
+    if (fit.width !== size.width || fit.height !== size.height) {
+      return NextResponse.json({ error: "The page image is larger than the reader takes. Reload the page and try again." }, { status: 400 });
+    }
+    const page = Math.max(1, Math.floor(Number(formData.get("page") ?? 1)) || 1);
+    try {
+      const located = await locatePage(client, { bytes, mediaType, width: size.width, height: size.height }, page);
+      return NextResponse.json({ extraction: located });
+    } catch (err) {
+      if (err instanceof LocateRefusedError || err instanceof LocateTruncatedError) {
+        return NextResponse.json({ error: "This page could not be read for parcel positions, so no names will be written on it." }, { status: 422 });
+      }
+      return extractionFailure("tax_locate", err);
+    }
+  }
 
   // Spreadsheet settlements: the model maps columns and product names;
   // the per-load rows collapse to per-product period lines in

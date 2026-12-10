@@ -143,6 +143,49 @@ export const TAX_STATEMENT_TOOL: Anthropic.Tool = {
   },
 };
 
+// tax_locate: one call per PAGE IMAGE, for the courthouse packet. The
+// reader says where each parcel's block sits on the scan so the owner's
+// name for the parcel can be written beside it, as the family does by
+// hand (lib/taxLocate.ts). Coordinates are pixels of the image sent: a
+// page is drawn in the browser at a size the model does not shrink, so
+// nothing has to be scaled back. This is the output format of the reply
+// (structured output), not a tool.
+export const TAX_LOCATE_SCHEMA = {
+  type: "object",
+  properties: {
+    is_statement: { type: "boolean", description: "False for a cover letter, envelope, receipt, blank or unrelated page" },
+    billing_key: {
+      type: ["string", "null"],
+      description: "The number the county bills on as printed on this page (the account number when there is one; else the receipt, bill or key number; else the parcel number)",
+    },
+    tax_year: { type: ["integer", "null"], description: "Tax year printed on the page" },
+    blocks: {
+      type: "array",
+      description: "One entry per parcel printed on the page: a block of print for one parcel, or one row of a table that lists parcels. Empty when the page lists none.",
+      items: {
+        type: "object",
+        properties: {
+          numbers: {
+            type: "array",
+            items: { type: "string" },
+            description: "Every identifying number printed for this parcel, exactly as printed (parcel number, PPIN, PIN, key number). Never dollar amounts, values or dates.",
+          },
+          note_x: { type: "integer", description: "Left end of the note, pixels from the left edge of the image" },
+          note_y: { type: "integer", description: "Vertical middle of the note, pixels from the top edge of the image" },
+          note_width: { type: "integer", description: "Pixels of blank paper running right from note_x before print, a ruled line or the page edge" },
+        },
+        required: ["numbers", "note_x", "note_y", "note_width"],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ["is_statement", "billing_key", "tax_year", "blocks"],
+  additionalProperties: false,
+};
+
+export const TAX_LOCATE_PROMPT = (width: number, height: number) =>
+  `This image is one scanned page, ${width} pixels wide and ${height} pixels tall, with the origin at the top left corner. It is usually a page of a county property tax statement. The owner wants their own name for each parcel written on a copy of the page, beside that parcel, the way they would write it by hand. For every parcel printed on the page (a block of print for one parcel with its parcel number, PPIN, legal description, value and tax; or one row of a table that lists parcels) record the identifying numbers printed for it, exactly as printed, and where the note goes. The note is one line of about 25 characters, about ${Math.round(height * 0.014)} pixels tall. Put it on blank paper inside that parcel's own block or row, as near its parcel number as there is room, so a reader sees at once which parcel it names; when the block or row has no blank space, use the nearest blank paper directly beside or below it. note_x is the left end of the note and note_y its vertical middle, both in pixels of this image; note_width is how many pixels of blank paper run right from note_x. Never place a note over printed text, a ruled line, a barcode, or handwriting already on the page (the owner may have written a name there already: place the note on blank paper next to that handwriting, not on it). A page that prints the same parcel twice (a detachable payment stub repeating the parcel number) gets ONE entry, for the fuller block. Read printed text only for the numbers. Also record the billing number and tax year printed on the page, and whether the page is a tax statement at all.`;
+
 export const TAX_SEGMENT_PROMPT = (firstPage: number, count: number) =>
   `These are pages ${firstPage} to ${firstPage + count - 1} of a file of property tax statements. For EVERY page, record the statement header printed on it. The billing_key is the number the county bills on (an account number covering several parcels, else a receipt, bill, or key number, else the parcel number), exactly as printed. total_tax is the statement's total, which whole-account bills repeat on every page. ${HANDWRITING_RULE}`;
 
