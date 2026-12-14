@@ -11,7 +11,7 @@ import { takeHandoffFile } from "@/lib/fileHandoff";
 import { draftDates, normalizeParcelNumber, plausibleTaxYear, statementDateProblem, type CountyDefault } from "@/lib/tax";
 import { IDENTIFIER_KIND_LABELS, normalizeIdentifier, printedIdentifier, type IdentifierKind, type PrintedIdentifier, type StoredIdentifier } from "@/lib/taxIdentifiers";
 import { groupPages, pagesNotRead, pagesNotReadText, reconcile, type PageHeader, type RegisteredAccount, type StatementGroup } from "@/lib/taxSegment";
-import { careOfTarget, matchEntity, matchLine, matchLineViaCounty, type CountyLineMatch, type CountyLookupHit, type MatchableEntityRef } from "@/lib/taxMatch";
+import { careOfTarget, matchEntity, matchLine, matchLineViaCounty, settleEntityByLand, type CountyLineMatch, type CountyLookupHit, type MatchableEntityRef } from "@/lib/taxMatch";
 import { extractFile, extractStored } from "@/components/documents/classify";
 import { confirmLineParcel, confirmStatementEntity, countyLookup, importParcelHref, type CountyLearn } from "@/components/taxes/taxLearn";
 import { mergeSameParcelLines } from "@/lib/taxLineMerge";
@@ -467,7 +467,15 @@ export default function TaxUploadClient({
     let entityPick: string | null = null;
     let comparedName: string | null = careOfTarget(taxpayer, careOf) ?? (taxpayer || null);
     if (!entityId) {
-      const em = matchEntity({ taxpayer_name: taxpayer, care_of: careOf || null }, entities);
+      // A name that fits several entities is settled by whose land the
+      // matched parcels are on (settleEntityByLand says when).
+      const land = lines
+        .filter((l) => l.lineType === "real_property" && l.parcelId)
+        .map((l) => {
+          const prop = propertyById.get(parcelById.get(l.parcelId)?.property_id ?? "");
+          return { entityId: prop?.entity_id ?? null, propertyName: prop?.name ?? null };
+        });
+      const em = settleEntityByLand(matchEntity({ taxpayer_name: taxpayer, care_of: careOf || null }, entities), land, entities);
       entityId = em.entityId ?? "";
       entityEvidence = em.evidence;
       entityPick = em.pick ?? null;

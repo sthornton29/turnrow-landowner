@@ -127,6 +127,9 @@ export interface EntityMatch {
   // (two entities tied, or only an initial ties it to one): the entity is
   // left blank and this sentence asks the user to pick.
   pick?: string | null;
+  // With pick: the entities the name fits (ids), so the land on the bill
+  // can settle it (settleEntityByLand).
+  candidates?: string[];
 }
 
 // Whole words two normalized names share, counting a county typo
@@ -205,6 +208,7 @@ export function matchEntity(
       evidence: null,
       comparedName: target,
       pick: `"${target}" could be ${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}. Pick the entity.`,
+      candidates: tied.map((c) => c.e.id),
     };
   }
   const best = tied[0];
@@ -214,6 +218,7 @@ export function matchEntity(
       evidence: null,
       comparedName: target,
       pick: `"${target}" fits ${best.e.name} only by an initial. Pick the entity if that is right.`,
+      candidates: [best.e.id],
     };
   }
   const how = best.exact ? "matches" : "is a close spelling of";
@@ -221,6 +226,37 @@ export function matchEntity(
     entityId: best.e.id,
     evidence: `"${target}" ${how} ${best.via === "name" ? best.e.name : `${best.via} of ${best.e.name}`}`,
     comparedName: target,
+  };
+}
+
+// The land on the bill settles a name that fits more than one entity.
+// "MARTIN VIRGINIA LARKIN, CARLSON DONIE MARTIN" fits VLM, VLM/DMC and
+// VLM/EPM/DMC equally (2026 Lawrence one-parcel bills); its parcels sit
+// on Phinizy, which VLM/DMC owns. Only a choice the name already allows
+// is made: every matched parcel's property must belong to the same
+// entity, and that entity must be one the name fits. A name that fits
+// no entity is never assigned by land (the taxpayer may be someone else
+// paying on it), and a bill whose parcels sit on two owners' land stays
+// with the user.
+export function settleEntityByLand(
+  match: EntityMatch,
+  landEntities: Array<{ entityId: string | null; propertyName: string | null }>,
+  entities: MatchableEntityRef[]
+): EntityMatch {
+  if (match.entityId || !match.pick || !match.candidates?.length) return match;
+  if (landEntities.length === 0 || landEntities.some((l) => !l.entityId)) return match;
+  const owners = new Set(landEntities.map((l) => l.entityId as string));
+  if (owners.size !== 1) return match;
+  const owner = [...owners][0];
+  if (!match.candidates.includes(owner)) return match;
+  const entity = entities.find((e) => e.id === owner);
+  if (!entity) return match;
+  const places = [...new Set(landEntities.map((l) => l.propertyName).filter((n): n is string => !!n))];
+  const where = places.length === 0 ? "its parcels" : `its parcels on ${places.length === 1 ? places[0] : `${places.slice(0, -1).join(", ")} and ${places[places.length - 1]}`}`;
+  return {
+    entityId: owner,
+    evidence: `"${match.comparedName}" fits more than one entity; ${where} belong to ${entity.name}`,
+    comparedName: match.comparedName,
   };
 }
 

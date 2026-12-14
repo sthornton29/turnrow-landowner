@@ -1,6 +1,6 @@
 # Turnrow Landowner capabilities digest
 
-Generated 2026-12-10, version 0.1.0, build c332496. Compiled from docs/help; regenerate with npm run help:build.
+Generated 2026-12-14, version 0.1.0, build 4f554c2. Compiled from docs/help; regenerate with npm run help:build.
 
 # What Turnrow Landowner does NOT do
 
@@ -1290,9 +1290,9 @@ Like the lines themselves, the Personal property section is visible to admins on
 
 Uploading is for admins. Tap **+ Upload statements**, then drop PDFs or photos, or tap **Choose files**. One file can hold many statements, and you can add several files.
 
-The app first sorts the pages into statements (a whole-account bill repeats its account number and total on every page, so ten pages become one statement), then reads each statement's header and lines. Handwritten notes on the pages are ignored. Pages that were not read as statements, such as a cover letter, are listed under the file name so you can check them.
+The app first sorts the pages into statements (a whole-account bill repeats its account number and total on every page, so ten pages become one statement; a file of one-parcel bills, each with its own bill number, becomes one statement per bill), then reads each statement's header and lines. Handwritten notes on the pages are ignored. Pages that were not read as statements, such as a cover letter, are listed under the file name so you can check them.
 
-You then review the statements found. Each row shows the county, year, billing number, taxpayer, entity, total, number of lines, and whether the lines reconcile, and is marked **Ready** or **Needs** with what is missing. Open a row to check its header and lines. Fields the reader was unsure of are outlined in amber. On each line you can keep the matched parcel, pick another, choose **Create the parcel...**, or **Leave unmatched (resolve later)**. A parcel created this way has no boundary, so it does not show on the map until one is drawn or imported from county records; where the line offers **Import this parcel**, that brings the boundary with it.
+You then review the statements found. Each row shows the county, year, billing number, taxpayer, entity, total, number of lines, and whether the lines reconcile, and is marked **Ready** or **Needs** with what is missing. Open a row to check its header and lines. Fields the reader was unsure of are outlined in amber. The entity comes from the account when the app knows it, else from the taxpayer's name. When the name fits more than one entity (two family members printed together, for example), the land settles it: if every parcel on the bill is on property held by one of those entities, that entity is filled in and the row says why. Otherwise the row asks you to pick. On each line you can keep the matched parcel, pick another, choose **Create the parcel...**, or **Leave unmatched (resolve later)**. A parcel created this way has no boundary, so it does not show on the map until one is drawn or imported from county records; where the line offers **Import this parcel**, that brings the boundary with it.
 
 - **Confirm statement** saves one. It stays off while something required is missing: the county, the tax year, the total, a tax amount on every line, dates that fit the tax year, a parcel choice where several match, or the number and property of a parcel you are creating.
 - **Confirm all ready** saves every statement marked Ready. A statement with something to check is left out: lines that do not reconcile, dates the app replaced, an entity to pick, or a county, tax year, dollar amount, date, or printed number the reader was unsure of. Open it and confirm it on its own.
