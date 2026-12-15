@@ -1,6 +1,6 @@
 # Turnrow Landowner capabilities digest
 
-Generated 2026-12-14, version 0.1.0, build 4f554c2. Compiled from docs/help; regenerate with npm run help:build.
+Generated 2026-12-15, version 0.1.0, build 5e5f83d. Compiled from docs/help; regenerate with npm run help:build.
 
 # What Turnrow Landowner does NOT do
 
@@ -1297,10 +1297,11 @@ You then review the statements found. Each row shows the county, year, billing n
 - **Confirm statement** saves one. It stays off while something required is missing: the county, the tax year, the total, a tax amount on every line, dates that fit the tax year, a parcel choice where several match, or the number and property of a parcel you are creating.
 - **Confirm all ready** saves every statement marked Ready. A statement with something to check is left out: lines that do not reconcile, dates the app replaced, an entity to pick, or a county, tax year, dollar amount, date, or printed number the reader was unsure of. Open it and confirm it on its own.
 - **Skip this statement** leaves one out.
+- A statement whose account and tax year are already on file is skipped and says so, with **Open the one on file**. To replace the old one, delete it there, come back, and choose **Review it again** to confirm the new one.
 
 Nothing saves without confirmation. Each confirmed statement files its source file in Documents under Property taxes, linked back to the statement.
 
-**Deleting a statement.** **Delete statement**, under **Details**, is for admins and asks first. It then removes the statement with its lines, its recorded payments, and the files attached to it. When one uploaded PDF holds several statements, the file is kept for the others until the last of them is deleted. A receipt filed on the statement that also covers payments on other bills is moved to one of those bills, not deleted.
+**Deleting a statement.** **Delete**, on the statement's row beside **Details**, is for admins. It asks first, naming the bill, its amount, and any payments recorded on it. It then removes the statement with its lines, its recorded payments, and the files attached to it. When one uploaded PDF holds several statements, the file is kept for the others until the last of them is deleted. A receipt filed on the statement that also covers payments on other bills is moved to one of those bills, not deleted.
 
 **Additional bills.** Some years a county prints a parcel twice on one statement, its regular tax and an additional bill. Those are saved as one line for the parcel with the two amounts added together, since a parcel carries one line per tax year. The review shows which lines will be combined before you confirm.
 

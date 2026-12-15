@@ -72,6 +72,10 @@ interface StatementDraft {
   pages: number[];
   status: "review" | "saving" | "saved" | "skipped" | "error";
   error: string | null;
+  // The statement already on file for this account and year, when the
+  // duplicate guard skipped this one: linked so it can be opened (and
+  // deleted, if this upload should replace it).
+  onFileStatementId?: string | null;
   // Header fields the reader was unsure of (amber ring in review).
   unsure: string[];
   // A long statement is read in parts and each part numbers its own
@@ -697,7 +701,8 @@ export default function TaxUploadClient({
       if ((dup ?? []).length > 0) {
         patchStatement(s.localId, {
           status: "skipped",
-          error: `A ${s.taxYear} statement for ${county} County account ${account} is already on file. Open the Property Taxes page to see it; delete it first if this upload should replace it.`,
+          error: `A ${s.taxYear} statement for ${county} County account ${account} is already on file. To replace it with this upload, delete the one on file, then review this one again and confirm it.`,
+          onFileStatementId: dup![0].id as string,
         });
         return;
       }
@@ -1160,7 +1165,31 @@ export default function TaxUploadClient({
                   <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-700">Ready</span>
                 ) : null}
               </button>
-              {s.error ? <p className="px-4 pb-2 text-xs text-red-600">{s.error}</p> : null}
+              {s.error ? (
+                <p className="px-4 pb-2 text-xs text-red-600">
+                  {s.error}
+                  {s.onFileStatementId ? (
+                    <>
+                      {" "}
+                      <Link
+                        href={`/taxes?year=${s.taxYear}&statement=${s.onFileStatementId}`}
+                        target="_blank"
+                        className="font-medium text-kelly-700 hover:underline"
+                      >
+                        Open the one on file
+                      </Link>
+                      {" · "}
+                      <button
+                        type="button"
+                        onClick={() => patchStatement(s.localId, { status: "review", error: null, onFileStatementId: null, open: true })}
+                        className="font-medium text-kelly-700 hover:underline"
+                      >
+                        Review it again
+                      </button>
+                    </>
+                  ) : null}
+                </p>
+              ) : null}
 
               {s.open && s.status !== "saved" && s.status !== "skipped" ? (
                 <div className="space-y-4 border-t border-gray-100 px-4 py-4">

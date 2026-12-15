@@ -80,7 +80,7 @@ export default function TaxStatusClient({
   // (migration 0057). Empty until some are added under Owners and shares.
   owners?: OwnerRow[];
   // The viewer is an admin. Cosmetic gate: statement creation is admin
-  // work (RLS enforces), and Delete statement is shown to admins only.
+  // work (RLS enforces), and Delete is shown to admins only.
   canUpload?: boolean;
 }) {
   const supabase = useMemo(() => createClient(), []);
@@ -617,9 +617,20 @@ export default function TaxStatusClient({
   // with its bill already deleted.
   async function deleteStatement(statement: TaxStatementRow) {
     if (deleting) return;
+    // The question names the bill and what goes with it, so the right
+    // one is deleted from a long list.
+    const own = payments.filter((p) => p.tax_statement_id === statement.id);
+    const paidTotal = own.reduce((sum, p) => sum + p.amount, 0);
+    const which = [`${statement.tax_year}`, statement.county ? `${statement.county} County` : null, statementLabel(statement)]
+      .filter(Boolean)
+      .join(" ");
+    const withPayments =
+      own.length > 0
+        ? ` Its ${own.length === 1 ? "recorded payment" : `${own.length} recorded payments`} (${formatDollars(paidTotal)}) will be deleted with it.`
+        : "";
     if (
       !window.confirm(
-        "Delete this tax statement with its lines, recorded payments, and the files attached to it? This cannot be undone."
+        `Delete the ${which} statement for ${formatDollars(statement.amount_due)}?${withPayments} Its lines and the files attached to it go too. This cannot be undone.`
       )
     ) {
       return;
@@ -685,6 +696,14 @@ export default function TaxStatusClient({
       }
     }
     setDeleting(null);
+    setSelected((prev) => {
+      if (!prev.has(statement.id)) return prev;
+      const next = new Set(prev);
+      next.delete(statement.id);
+      return next;
+    });
+    if (expanded === statement.id) setExpanded(null);
+    if (recordingFor === statement.id) setRecordingFor(null);
     reload();
   }
 
@@ -1583,6 +1602,19 @@ export default function TaxStatusClient({
                       <button onClick={() => setExpanded(expanded === s.id ? null : s.id)} className="text-sm text-gray-500 hover:underline">
                         {expanded === s.id ? "Close" : "Details"}
                       </button>
+                      {/* Admins only: deleting takes the statement's payments
+                          with it, and only an admin can upload the bill
+                          again to replace it. On the row, not under
+                          Details, so it can be found. */}
+                      {canUpload ? (
+                        <button
+                          onClick={() => deleteStatement(s)}
+                          disabled={deleting !== null}
+                          className="text-sm font-medium text-red-600 hover:underline disabled:opacity-50"
+                        >
+                          {deleting === s.id ? "Deleting..." : "Delete"}
+                        </button>
+                      ) : null}
                     </span>
                   </div>
 
@@ -1754,18 +1786,6 @@ export default function TaxStatusClient({
                         ) : null}
                         <EntityDocuments orgId={orgId} entityType="tax_statement" entityId={s.id} />
                       </div>
-                      {/* Admins only: deleting takes the statement's payments
-                          with it, and only an admin can upload the bill
-                          again to replace it. */}
-                      {canUpload ? (
-                        <button
-                          onClick={() => deleteStatement(s)}
-                          disabled={deleting !== null}
-                          className="text-xs font-medium text-red-600 hover:underline disabled:opacity-50"
-                        >
-                          {deleting === s.id ? "Deleting..." : "Delete statement"}
-                        </button>
-                      ) : null}
                     </div>
                   ) : null}
                 </li>
