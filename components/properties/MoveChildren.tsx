@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { friendlyDbError } from "@/lib/dbErrors";
 import { formatNumber } from "@/lib/format";
+import { moveParcels } from "@/lib/moveParcels";
 
 // Bulk-move a property's children (parcels, fields, timber stands,
 // roads, assets) to another property in the same organization. Just a
@@ -36,6 +37,8 @@ export default function MoveChildren({
   const [targetId, setTargetId] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const isParcels = table === "parcels";
+  const [adjustOutlines, setAdjustOutlines] = useState(true);
 
   const pluralLabel = itemLabelPlural ?? `${itemLabel}s`;
   const targets = properties.filter((p) => p.id !== currentPropertyId);
@@ -54,14 +57,26 @@ export default function MoveChildren({
     if (!targetId || selected.size === 0) return;
     setBusy(true);
     setError(null);
-    const { error: err } = await supabase
-      .from(table)
-      .update({ property_id: targetId })
-      .in("id", Array.from(selected));
-    setBusy(false);
-    if (err) {
-      setError(friendlyDbError(err, "Could not move those. Please try again."));
-      return;
+    // Parcels go through move_parcels_to_property (migration 0058) so the
+    // map outlines can move with them; everything else is a plain update.
+    if (isParcels) {
+      const problem = await moveParcels(supabase, Array.from(selected), targetId, adjustOutlines);
+      setBusy(false);
+      if (problem) {
+        setError(problem);
+        router.refresh();
+        return;
+      }
+    } else {
+      const { error: err } = await supabase
+        .from(table)
+        .update({ property_id: targetId })
+        .in("id", Array.from(selected));
+      setBusy(false);
+      if (err) {
+        setError(friendlyDbError(err, "Could not move those. Please try again."));
+        return;
+      }
     }
     setSelected(new Set());
     setOpen(false);
@@ -143,10 +158,25 @@ export default function MoveChildren({
         ))}
       </ul>
       {error ? <p className="text-sm text-red-600">{error}</p> : null}
-      <p className="text-xs text-gray-600">
-        Boundaries and acres stay as they are; only which property these
-        belong to changes. Property outlines are not redrawn.
-      </p>
+      {isParcels ? (
+        <label className="flex items-start gap-2 text-xs text-gray-700">
+          <input
+            type="checkbox"
+            checked={adjustOutlines}
+            onChange={(e) => setAdjustOutlines(e.target.checked)}
+            className="mt-0.5 h-4 w-4 accent-kelly-500"
+          />
+          <span>
+            Move them on the map too: this property&apos;s outline gives up their land, and the new property&apos;s outline takes it in.
+            Uncheck to leave both outlines as they are.
+          </span>
+        </label>
+      ) : (
+        <p className="text-xs text-gray-600">
+          Boundaries and acres stay as they are; only which property these
+          belong to changes. Property outlines are not redrawn.
+        </p>
+      )}
     </div>
   );
 }

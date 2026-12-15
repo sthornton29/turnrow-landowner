@@ -28,6 +28,15 @@ Counties print different numbers for the same parcel: the parcel number, a PPIN 
 
 ## Common questions
 
-- **How do I move a parcel to another property?** On the property page, under Parcels, use **Move parcels to another property**.
+- **How do I move a parcel to another property?**
+  1. Open the parcel's page. Under **Property**, tap **Move to another property**.
+  2. Pick the property. Each one shows its owner, such as "Mitchell · VLM/DMC".
+  3. Tap **Move**.
+
+  To move several parcels at once, use **Move parcels to another property** on the old property's page.
+
+  **Move it on the map too** is checked to start. The old property's outline gives up the parcel's land and the new property's outline takes it in, so the map shows the parcel where it now belongs. Two exceptions: where the parcel's edge overlaps a parcel that stays behind, that strip stays in the old outline; and a new property with no outline yet still has none afterward.
+
+  The parcel is then listed under the new property and its owner. Its tax bills do not move: they stay with whoever the county bills. If that is a different owner, the Property Taxes page points it out.
 - **How do I change the boundary?** Tap **View on map**, then **Edit boundary** in the parcel's panel.
 - **How do I delete a parcel?** From its panel on the map. Its tax identifiers, valuation history, and valuation notices are deleted with it. Tax statements that list it are kept, but that line then shows as not matched to a parcel.

@@ -17,6 +17,7 @@ import PropertyAliases from "@/components/properties/PropertyAliases";
 import { MapThumb } from "@/components/summary/Summary";
 import EntityPicker from "@/components/entities/EntityPicker";
 import MoveChildren from "@/components/properties/MoveChildren";
+import { propertyWithOwner } from "@/lib/moveParcels";
 import DeletePropertyButton from "@/components/properties/DeletePropertyButton";
 import GovPaymentsCard from "@/components/gov/GovPaymentsCard";
 
@@ -118,13 +119,15 @@ export default async function PropertyDetailPage({
   const [{ data: entities }, { data: allProperties }, { count: leaseLinkCount }] =
     await Promise.all([
       supabase.from("entities").select("id, name").order("name"),
-      supabase.from("properties").select("id, name").order("name"),
+      supabase.from("properties").select("id, name, entity_id").order("name"),
       supabase
         .from("lease_lands")
         .select("id", { count: "exact", head: true })
         .eq("property_id", id),
     ]);
-  const moveTargets = allProperties ?? [];
+  // Each property named with whose it is ("Mitchell · VLM/DMC"), so a
+  // move shows whose land things are becoming.
+  const moveTargets = (allProperties ?? []).map((p) => ({ id: p.id, name: propertyWithOwner(p, entities ?? []) }));
 
   // Annual income allocated to this property from all leases and timber sales
   const incomeInputs = await loadIncomeInputs(supabase);

@@ -27,7 +27,7 @@ Under Properties then **Entities**, admins create the owners of record: Individu
 
 ## Moving things between properties
 
-On the property page, under each list of parcels, ag fields, wetlands, pollinator habitats, pastures/grassland, cemeteries, timber stands, roads, and assets, a link such as **Move parcels to another property** opens a checklist. Tick the items, pick the property, and tap **Move**. Boundaries and acres stay as they are; only the property the items belong to changes, and property outlines are not redrawn. The link shows only when there is something to move and another property to move it to. Easements have no Move link.
+On the property page, under each list of parcels, ag fields, wetlands, pollinator habitats, pastures/grassland, cemeteries, timber stands, roads, and assets, a link such as **Move parcels to another property** opens a checklist. Tick the items, pick the property (each shows its owner), and tap **Move**. Boundaries and acres stay as they are; only the property the items belong to changes. For parcels, **Move them on the map too** is checked to start and redraws both property outlines to match. For everything else, property outlines are not redrawn. A single parcel can also be moved from its own page. The link shows only when there is something to move and another property to move it to. Easements have no Move link.
 
 ## Deleting a property
 

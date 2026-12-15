@@ -13,6 +13,8 @@ import {
 import EntityDocuments from "@/components/documents/EntityDocuments";
 import RowEditor from "@/components/lists/RowEditor";
 import ParcelIdentifiers, { type ParcelIdentifierRow } from "@/components/parcels/ParcelIdentifiers";
+import MoveParcel from "@/components/parcels/MoveParcel";
+import { propertyWithOwner } from "@/lib/moveParcels";
 
 export const metadata = { title: "Parcel" };
 
@@ -31,11 +33,11 @@ export default async function ParcelSummaryPage({
     .single();
   if (!parcel) notFound();
 
-  const [{ data: property }, { data: statements }, { data: taxPayments }] =
+  const [{ data: property }, { data: statements }, { data: taxPayments }, { data: allProperties }, { data: entities }] =
     await Promise.all([
       supabase
         .from("properties")
-        .select("id, name")
+        .select("id, name, entity_id")
         .eq("id", parcel.property_id)
         .single(),
       // This parcel's LINES with their statement headers (migration 0030).
@@ -45,6 +47,9 @@ export default async function ParcelSummaryPage({
         .eq("parcel_id", id)
         .order("tax_year", { ascending: false }),
       supabase.from("tax_payments").select("tax_statement_id, amount"),
+      // For Move to another property: every property, named with whose it is.
+      supabase.from("properties").select("id, name, entity_id").order("name"),
+      supabase.from("entities").select("id, name").order("name"),
     ]);
 
   // Paid on each statement, then this parcel's share: its line's part
@@ -120,6 +125,15 @@ export default async function ParcelSummaryPage({
         ]}
       />
       <RowEditor entityType="parcel" row={parcel} />
+      {property ? (
+        <MoveParcel
+          parcelId={id}
+          parcelLabel={`Parcel ${parcel.parcel_number}`}
+          currentPropertyId={property.id}
+          currentPropertyLabel={propertyWithOwner(property, entities ?? [])}
+          properties={(allProperties ?? []).map((p) => ({ id: p.id, label: propertyWithOwner(p, entities ?? []) }))}
+        />
+      ) : null}
       <ParcelIdentifiers parcelId={id} orgId={profile.organization_id!} initial={((await supabase.from("parcel_identifiers").select("id, kind, label, value, source, last_seen_at").eq("parcel_id", id).order("kind")).data ?? []) as ParcelIdentifierRow[]} />
 
       {(statements ?? []).length > 0 ? (
