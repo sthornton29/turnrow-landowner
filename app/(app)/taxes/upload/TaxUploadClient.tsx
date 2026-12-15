@@ -701,7 +701,7 @@ export default function TaxUploadClient({
       if ((dup ?? []).length > 0) {
         patchStatement(s.localId, {
           status: "skipped",
-          error: `A ${s.taxYear} statement for ${county} County account ${account} is already on file. To replace it with this upload, delete the one on file, then review this one again and confirm it.`,
+          error: `A ${s.taxYear} statement for ${county} County account ${account} is already on file, so this one was not saved. To use this one instead, open the one on file and delete it, then come back and choose Review it again.`,
           onFileStatementId: dup![0].id as string,
         });
         return;
@@ -1166,7 +1166,7 @@ export default function TaxUploadClient({
                 ) : null}
               </button>
               {s.error ? (
-                <p className="px-4 pb-2 text-xs text-red-600">
+                <p className={`px-4 pb-2 text-xs ${s.onFileStatementId ? "text-amber-900" : "text-red-600"}`}>
                   {s.error}
                   {s.onFileStatementId ? (
                     <>

@@ -621,7 +621,12 @@ export default function TaxStatusClient({
     // one is deleted from a long list.
     const own = payments.filter((p) => p.tax_statement_id === statement.id);
     const paidTotal = own.reduce((sum, p) => sum + p.amount, 0);
-    const which = [`${statement.tax_year}`, statement.county ? `${statement.county} County` : null, statementLabel(statement)]
+    const label = statementLabel(statement);
+    const which = [
+      `${statement.tax_year}`,
+      statement.county ? `${statement.county} County` : null,
+      statement.account_number ? label.charAt(0).toLowerCase() + label.slice(1) : label,
+    ]
       .filter(Boolean)
       .join(" ");
     const withPayments =
@@ -630,7 +635,7 @@ export default function TaxStatusClient({
         : "";
     if (
       !window.confirm(
-        `Delete the ${which} statement for ${formatDollars(statement.amount_due)}?${withPayments} Its lines and the files attached to it go too. This cannot be undone.`
+        `Delete the ${which} statement for ${formatDollars(statement.amount_due)}?${withPayments} Its tax amounts for each parcel and the files attached to it are deleted too; the parcels themselves stay. This cannot be undone.`
       )
     ) {
       return;
